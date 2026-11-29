@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Bang.Database/Bang.Database.csproj" />
+  <Project Path="Bang.Web/Bang.Web.csproj" />
+</Solution>

@@ -1,0 +1,11 @@
+@Bang.Web_HostAddress = http://localhost:5252
+
+GET {{Bang.Web_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{Bang.Web_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
