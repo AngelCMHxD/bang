@@ -23,8 +23,9 @@ public class ChatController(BangDbContext db) : ControllerBase
         });
     }
     
+    [HttpPost("chat/ack")]
     [HttpGet("chat/ack")]
-    public async Task<IActionResult> GetChatAck(CancellationToken ct)
+    public async Task<IActionResult> ChatAck(CancellationToken ct)
     {
         return Ok(new
         {

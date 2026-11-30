@@ -30,7 +30,7 @@ public static class UserMapping
         {
             Id = user.Id,
             Username = user.Username,
-            CountryCode = Enum.Parse<CountryCode>(user.CountryCode),
+            CountryCode = Enum.TryParse<CountryCode>(user.CountryCode, true, out var countryCode) ? countryCode : CountryCode.Unknown,
             AvatarUrl = string.IsNullOrEmpty(user.AvatarUrl) ? "http://localhost:5252/avatars/default.png" : user.AvatarUrl,
             IsBot = user.IsBot,
             Statistics = stats?.ToUserStatistics() ?? EmptyStats()
