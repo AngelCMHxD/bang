@@ -15,6 +15,14 @@ builder.Services.AddControllers().AddNewtonsoftJson();
 builder.Services.AddDbContext<BangDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddAuthentication(OAuthTokenAuthenticationHandler.SchemeName).AddScheme<AuthenticationSchemeOptions, OAuthTokenAuthenticationHandler>(OAuthTokenAuthenticationHandler.SchemeName, _ => { });
 builder.Services.AddAuthorization();
+builder.Services.AddHttpClient();
+
+builder.Services.AddTransient<OsuApiAuthHandler>();
+builder.Services.AddHttpClient("osu", client =>
+{
+    client.BaseAddress = new Uri("https://osu.ppy.sh/api/v2/");
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("BangServer/1.0");
+}).AddHttpMessageHandler<OsuApiAuthHandler>();
 
 var app = builder.Build();
 
