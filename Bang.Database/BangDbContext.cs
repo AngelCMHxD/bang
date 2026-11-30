@@ -10,6 +10,8 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
     public DbSet<OAuthToken> OAuthTokens => Set<OAuthToken>();
     public DbSet<BeatmapSet> BeatmapSets => Set<BeatmapSet>();
     public DbSet<Beatmap> Beatmaps => Set<Beatmap>();
+    public DbSet<Score> Scores => Set<Score>();
+    public DbSet<ScoreToken> ScoreTokens => Set<ScoreToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -64,6 +66,44 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
             entity.HasOne(b => b.Beatmapset)
                 .WithMany(s => s.Beatmaps)
                 .HasForeignKey(b => b.BeatmapsetId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        
+        modelBuilder.Entity<Score>(entity =>
+        {
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Rank).HasMaxLength(4).IsRequired();
+            entity.Property(s => s.ModsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(s => s.StatisticsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(s => s.MaximumStatisticsJson).HasColumnType("jsonb").IsRequired();
+
+            entity.HasIndex(s => new { s.BeatmapId, s.RulesetId, s.Passed, s.TotalScore });
+            entity.HasIndex(s => s.UserId);
+            
+            entity.HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            
+            entity.HasOne(s => s.Beatmap)
+                .WithMany()
+                .HasForeignKey(s => s.BeatmapId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ScoreToken>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+            entity.HasIndex(t => new { t.UserId, t.BeatmapId });
+
+            entity.HasOne(t => t.User)
+                .WithMany()
+                .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(t => t.Beatmap)
+                .WithMany()
+                .HasForeignKey(t => t.BeatmapId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130213108_add beatmaps and beatmapsets";
+    public override string LastMigrationId => "20261130235052_add score and scoretoken";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -332,6 +332,111 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("OAuthTokens");
             });
 
+        modelBuilder.Entity("Bang.Database.Entities.Score", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<double>("Accuracy")
+                    .HasColumnType("double precision");
+
+                b.Property<int>("BeatmapId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("EndedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("HasReplay")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("MaxCombo")
+                    .HasColumnType("integer");
+
+                b.Property<string>("MaximumStatisticsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("ModsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<double?>("PP")
+                    .HasColumnType("double precision");
+
+                b.Property<bool>("Passed")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Rank")
+                    .IsRequired()
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)");
+
+                b.Property<int>("RulesetId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("StartedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("StatisticsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<int>("TotalScore")
+                    .HasColumnType("integer");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("BeatmapId", "RulesetId", "Passed", "TotalScore");
+
+                b.ToTable("Scores");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.ScoreToken", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("BeatmapHash")
+                    .HasColumnType("text");
+
+                b.Property<int>("BeatmapId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsUsed")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("RulesetId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("VersionHash")
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BeatmapId");
+
+                b.HasIndex("UserId", "BeatmapId");
+
+                b.ToTable("ScoreTokens");
+            });
+
         modelBuilder.Entity("Bang.Database.Entities.User", b =>
             {
                 var id = b.Property<int>("Id")
@@ -462,6 +567,44 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.Score", b =>
+            {
+                b.HasOne("Bang.Database.Entities.Beatmap", "Beatmap")
+                    .WithMany()
+                    .HasForeignKey("BeatmapId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Bang.Database.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Beatmap");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.ScoreToken", b =>
+            {
+                b.HasOne("Bang.Database.Entities.Beatmap", "Beatmap")
+                    .WithMany()
+                    .HasForeignKey("BeatmapId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Bang.Database.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Beatmap");
 
                 b.Navigation("User");
             });
