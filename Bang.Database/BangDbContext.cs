@@ -8,6 +8,8 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
     public DbSet<User> Users => Set<User>();
     public DbSet<UserStatistic> UserStatistics => Set<UserStatistic>();
     public DbSet<OAuthToken> OAuthTokens => Set<OAuthToken>();
+    public DbSet<BeatmapSet> BeatmapSets => Set<BeatmapSet>();
+    public DbSet<Beatmap> Beatmaps => Set<Beatmap>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -15,7 +17,7 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
         {
             entity.HasKey(u => u.Id);
             entity.Property(u => u.Username).HasMaxLength(32).IsRequired();
-            entity.Property(u => u.CountryCode).HasMaxLength(2).IsRequired();
+            entity.Property(u => u.CountryCode).HasMaxLength(7).IsRequired(); // "Unknown"...? I think it can be unknown...
 
             entity.HasIndex(u => u.Username).IsUnique();
             entity.HasIndex(u => u.OfficialOsuId).IsUnique();
@@ -43,6 +45,25 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
             entity.HasOne(t => t.User)
                 .WithMany(u => u.Tokens)
                 .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        
+        modelBuilder.Entity<BeatmapSet>(entity =>
+        {
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Id).ValueGeneratedNever();
+            entity.HasIndex(s => s.UserId);
+        });
+        
+        modelBuilder.Entity<Beatmap>(entity =>
+        {
+            entity.HasKey(b => b.Id);
+            entity.Property(b => b.Id).ValueGeneratedNever();
+            entity.HasIndex(b => b.Checksum);
+            
+            entity.HasOne(b => b.Beatmapset)
+                .WithMany(s => s.Beatmaps)
+                .HasForeignKey(b => b.BeatmapsetId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

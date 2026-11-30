@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130191935_add email field to users";
+    public override string LastMigrationId => "20261130213108_add beatmaps and beatmapsets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,264 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Bang.Database.Entities.Beatmap", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<float>("Accuracy")
+                    .HasColumnType("real");
+
+                b.Property<float>("Ar")
+                    .HasColumnType("real");
+
+                b.Property<int>("BeatmapsetId")
+                    .HasColumnType("integer");
+
+                b.Property<float?>("Bpm")
+                    .HasColumnType("real");
+
+                b.Property<string>("Checksum")
+                    .HasColumnType("text");
+
+                b.Property<bool>("Convert")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("CountCircles")
+                    .HasColumnType("integer");
+
+                b.Property<int>("CountSliders")
+                    .HasColumnType("integer");
+
+                b.Property<int>("CountSpinners")
+                    .HasColumnType("integer");
+
+                b.Property<float>("Cs")
+                    .HasColumnType("real");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<float>("DifficultyRating")
+                    .HasColumnType("real");
+
+                b.Property<float>("Drain")
+                    .HasColumnType("real");
+
+                b.PrimitiveCollection<int[]>("ExitTimes")
+                    .HasColumnType("integer[]");
+
+                b.PrimitiveCollection<int[]>("FailTimes")
+                    .HasColumnType("integer[]");
+
+                b.Property<int>("HitLength")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("IsScoreable")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("LastUpdated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int?>("MaxCombo")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Mode")
+                    .HasColumnType("integer");
+
+                b.Property<int>("PassCount")
+                    .HasColumnType("integer");
+
+                b.Property<int>("PlayCount")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.Property<int>("TotalLength")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Version")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BeatmapsetId");
+
+                b.HasIndex("Checksum");
+
+                b.ToTable("Beatmaps");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.BeatmapSet", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Artist")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("ArtistUnicode")
+                    .HasColumnType("text");
+
+                b.Property<float?>("Bpm")
+                    .HasColumnType("real");
+
+                b.Property<bool>("CanBeHyped")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Card")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Card2x")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Cover")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Cover2x")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Creator")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text");
+
+                b.Property<bool>("DiscussionLocked")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("DownloadDisabled")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("FavouriteCount")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("GenreId")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("HypeCurrent")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("HypeRequired")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("IsScoreable")
+                    .HasColumnType("boolean");
+
+                b.Property<int?>("LanguageId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("LastUpdated")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("LegacyThreadUrl")
+                    .HasColumnType("text");
+
+                b.Property<string>("List")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("List2x")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("MoreInformation")
+                    .HasColumnType("text");
+
+                b.Property<int?>("NominationsCurrent")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("NominationsRequired")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("Nsfw")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("Offset")
+                    .HasColumnType("integer");
+
+                b.Property<int>("PlayCount")
+                    .HasColumnType("integer");
+
+                b.Property<string>("PreviewUrl")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTimeOffset?>("RankedDate")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<float>("Rating")
+                    .HasColumnType("real");
+
+                b.Property<string>("Slimcover")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Slimcover2x")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<bool>("Spotlight")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("Storyboard")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("SubmittedDate")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Tags")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("TitleUnicode")
+                    .HasColumnType("text");
+
+                b.Property<int?>("TrackId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("Video")
+                    .HasColumnType("boolean");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("BeatmapSets");
+            });
 
         modelBuilder.Entity("Bang.Database.Entities.OAuthToken", b =>
             {
@@ -87,8 +345,8 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CountryCode")
                     .IsRequired()
-                    .HasMaxLength(2)
-                    .HasColumnType("character varying(2)");
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -186,6 +444,17 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserStatistics");
             });
 
+        modelBuilder.Entity("Bang.Database.Entities.Beatmap", b =>
+            {
+                b.HasOne("Bang.Database.Entities.BeatmapSet", "Beatmapset")
+                    .WithMany("Beatmaps")
+                    .HasForeignKey("BeatmapsetId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Beatmapset");
+            });
+
         modelBuilder.Entity("Bang.Database.Entities.OAuthToken", b =>
             {
                 b.HasOne("Bang.Database.Entities.User", "User")
@@ -206,6 +475,11 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.BeatmapSet", b =>
+            {
+                b.Navigation("Beatmaps");
             });
 
         modelBuilder.Entity("Bang.Database.Entities.User", b =>
