@@ -16,6 +16,7 @@ builder.Services.AddDbContext<BangDbContext>(options => options.UseNpgsql(builde
 builder.Services.AddAuthentication(OAuthTokenAuthenticationHandler.SchemeName).AddScheme<AuthenticationSchemeOptions, OAuthTokenAuthenticationHandler>(OAuthTokenAuthenticationHandler.SchemeName, _ => { });
 builder.Services.AddAuthorization();
 builder.Services.AddHttpClient();
+builder.Services.AddMemoryCache();
 
 builder.Services.AddTransient<OsuApiAuthHandler>();
 builder.Services.AddHttpClient("osu", client =>
