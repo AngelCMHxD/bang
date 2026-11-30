@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Bang.Database;
 using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.AspNetCore.Mvc;
@@ -82,6 +83,6 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
 
         var banchoBeatmapset = BanchoBeatmapSet.FromEntity(beatmapset);
         
-        return new JsonResult(banchoBeatmapset, BanchoJson.Options);
+        return Content(JsonSerializer.Serialize(banchoBeatmapset, BanchoJson.Options), "application/json");
     }
 }
