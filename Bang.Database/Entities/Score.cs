@@ -7,7 +7,7 @@ public class Score
     public int BeatmapId { get; set; }
     public int RulesetId { get; set; }
     
-    public int TotalScore { get; set; }
+    public long TotalScore { get; set; }
     public double Accuracy { get; set; }
     public int MaxCombo { get; set; }
     public string Rank { get; set; } = string.Empty;
