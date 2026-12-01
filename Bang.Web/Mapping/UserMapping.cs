@@ -33,7 +33,8 @@ public static class UserMapping
             CountryCode = Enum.TryParse<CountryCode>(user.CountryCode, true, out var countryCode) ? countryCode : CountryCode.Unknown,
             AvatarUrl = string.IsNullOrEmpty(user.AvatarUrl) ? "http://localhost:5252/avatars/default.png" : user.AvatarUrl,
             IsBot = user.IsBot,
-            Statistics = stats?.ToUserStatistics() ?? EmptyStats()
+            Statistics = stats?.ToUserStatistics() ?? EmptyStats(),
+            IsSupporter = true
         };
     }
     
