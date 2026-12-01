@@ -111,5 +111,77 @@ public class ScoreController(BangDbContext db) : ControllerBase
         return Content(JsonSerializer.Serialize(BanchoScore.FromEntity(score), BanchoJson.Options), "application/json");
     }
     
+    private static string[] ExtractModAcronyms(string modsJson)
+    {
+        using var doc = JsonDocument.Parse(modsJson);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return doc.RootElement.EnumerateArray()
+            .Select(m => m.TryGetProperty("acronym", out var a) ? a.GetString()?.ToUpperInvariant() ?? "" : "")
+            .Where(a => a.Length > 0)
+            .OrderBy(a => a)
+            .ToArray();
+    }
+    
+    [HttpGet("scores")]
+    public async Task<IActionResult> GetScores(
+        int beatmapId,
+        CancellationToken ct,
+        [FromQuery] string mode = "osu",
+        [FromQuery] string type = "global",
+        [FromQuery(Name = "mods[]")] string[]? mods = null
+    ) {
+        int userId = GetCurrentUserId();
+        int rulesetId = ParseRulesetId(mode);
+        
+        var query = db.Scores.AsNoTracking().Include(s => s.User).Where(s => s.BeatmapId == beatmapId && s.RulesetId == rulesetId && s.Passed);
+        
+        if (type == "country")
+        {
+            string? countryCode = await db.Users.Where(u => u.Id == userId).Select(u => u.CountryCode).FirstOrDefaultAsync(ct);
+            
+            if (!string.IsNullOrEmpty(countryCode))
+            {
+                query = query.Where(s => s.User.CountryCode == countryCode);
+            }
+        }
+
+        var rawScores = await query.OrderByDescending(s => s.TotalScore).ThenBy(s => s.Id).ToListAsync(ct);
+
+        if (type == "mods" && mods is { Length: > 0 })
+        {
+            var targetMods = mods.Select(m => m.ToUpperInvariant()).OrderBy(m => m).ToArray();
+            
+            rawScores = rawScores.Where(s => ExtractModAcronyms(s.ModsJson).SequenceEqual(targetMods)).ToList();
+        }
+        
+        var onePerUser = rawScores
+            .GroupBy(s => s.UserId)
+            .Select(g => g.First())
+            .OrderByDescending(s => s.TotalScore)
+            .ThenBy(s => s.Id)
+            .ToList();
+        
+        var top50 = onePerUser.Take(50).Select(s => BanchoScore.FromEntity(s)).ToList();
+
+        int index = onePerUser.FindIndex(s => s.UserId == userId);
+        
+        BanchoUserBeatmapScore? userScore = null;
+        if (index >= 0)
+        {
+            userScore = new BanchoUserBeatmapScore()
+            {
+                Score = BanchoScore.FromEntity(onePerUser[index]),
+                Position = index + 1
+            };
+        }
+        
+        return Content(JsonSerializer.Serialize(new BanchoBeatmapScores()
+        {
+            Scores = top50,
+            UserScore = userScore
+        }, BanchoJson.Options), "application/json");
+    }
 
 }
