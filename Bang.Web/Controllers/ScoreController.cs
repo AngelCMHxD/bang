@@ -149,11 +149,17 @@ public class ScoreController(BangDbContext db) : ControllerBase
 
         var rawScores = await query.OrderByDescending(s => s.TotalScore).ThenBy(s => s.Id).ToListAsync(ct);
 
-        if (type == "mods" && mods is { Length: > 0 })
+        if (mods is { Length: > 0 })
         {
-            var targetMods = mods.Select(m => m.ToUpperInvariant()).OrderBy(m => m).ToArray();
-            
-            rawScores = rawScores.Where(s => ExtractModAcronyms(s.ModsJson).SequenceEqual(targetMods)).ToList();
+            var targetMods = mods
+                .Select(m => m.ToUpperInvariant())
+                .Where(m => m != "NM")
+                .OrderBy(m => m)
+                .ToArray();
+
+            rawScores = rawScores
+                .Where(s => ExtractModAcronyms(s.ModsJson).SequenceEqual(targetMods))
+                .ToList();
         }
         
         var onePerUser = rawScores
