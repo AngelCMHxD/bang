@@ -9,15 +9,15 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Bang.Web.Controllers;
 
 [ApiController]
-[Route("api/v2")]
+[Route("api/v2/beatmaps")]
 public class BeatmapsController(BangDbContext db, IHttpClientFactory factory, IMemoryCache cache) : ControllerBase
 {
-    [HttpGet("beatmaps/lookup")]
+    [HttpGet("lookup")]
     public async Task<IActionResult> GetBeatmapset(CancellationToken ct, int? id, string? checksum, string? filename)
     {
         if (id.HasValue && !string.IsNullOrWhiteSpace(checksum) && string.IsNullOrWhiteSpace(filename))
             return BadRequest(new { error = "invalid_request", message = "Must provide either id, checksum, or filename" });
-        
+
         Beatmap? beatmap = null;
         if (!string.IsNullOrWhiteSpace(checksum))
         {
@@ -45,7 +45,7 @@ public class BeatmapsController(BangDbContext db, IHttpClientFactory factory, IM
             try {
                 HttpClient client = factory.CreateClient("osu");
                 string arguments = "";
-                
+
                 if (!string.IsNullOrWhiteSpace(checksum)) {
                     arguments = $"checksum={checksum}";
                 } else if (id.HasValue) {
@@ -53,11 +53,11 @@ public class BeatmapsController(BangDbContext db, IHttpClientFactory factory, IM
                 } else if (string.IsNullOrWhiteSpace(filename)) {
                     arguments = $"filename={Uri.EscapeDataString(filename)}";
                 }
-                
+
                 response = await client.GetFromJsonAsync<BanchoBeatmap>($"beatmaps/lookup?{arguments}", BanchoJson.Options, cancellationToken: ct);
 
                 BanchoBeatmapSet? set = await client.GetFromJsonAsync<BanchoBeatmapSet>($"beatmapsets/{response.BeatmapsetId}", BanchoJson.Options, cancellationToken: ct);
-                
+
                 if (set != null)
                 {
                     var existingSet = await db.BeatmapSets.Include(s => s.Beatmaps).FirstOrDefaultAsync(s => s.Id == set.Id, ct);
@@ -88,7 +88,7 @@ public class BeatmapsController(BangDbContext db, IHttpClientFactory factory, IM
             } catch (HttpRequestException ex) {
                 if (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
                 {
-                    
+
                     if (id.HasValue)
                     {
                         cache.Set($"beatmap_id_{id}", "not_found", TimeSpan.FromDays(1));
@@ -103,14 +103,14 @@ public class BeatmapsController(BangDbContext db, IHttpClientFactory factory, IM
                     }
                     return NotFound();
                 }
-                
+
                 throw;
             }
-            
+
             beatmap ??= response.ToEntity();
         }
 
-        var banchoBeatmap = BanchoBeatmap.FromEntity(beatmap, true);        
+        var banchoBeatmap = BanchoBeatmap.FromEntity(beatmap, true);
         return Content(JsonSerializer.Serialize(banchoBeatmap, BanchoJson.Options), "application/json");
     }
 }

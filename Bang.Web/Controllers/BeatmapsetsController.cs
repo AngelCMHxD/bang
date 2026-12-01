@@ -8,33 +8,33 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Bang.Web.Controllers;
 
 [ApiController]
-[Route("api/v2")]
+[Route("api/v2/beatmapsets")]
 public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory, IMemoryCache cache) : ControllerBase
 {
-    [HttpGet("beatmapsets/search")]
+    [HttpGet("search")]
     public async Task<IActionResult> SearchBeatmapsets(CancellationToken ct)
     {
 
         HttpClient client = factory.CreateClient("osu");
         HttpResponseMessage response = await client.GetAsync($"beatmapsets/search{Request.QueryString}", ct);
         string body = await response.Content.ReadAsStringAsync(ct);
-        
+
         return new ContentResult
         {
             Content = body,
             ContentType = "application/json",
             StatusCode = (int)response.StatusCode
         };
-        
+
     }
 
-    [HttpGet("beatmapsets/{id:int}/download")]
+    [HttpGet("{id:int}/download")]
     public IActionResult DownloadBeatmapset(int id, int noVideo = 0)
     {
         return Redirect($"https://catboy.best/d/{id}{(noVideo == 1 ? "n" : "")}");
     }
 
-    [HttpGet("beatmapsets/{id:int}")]
+    [HttpGet("{id:int}")]
     public async Task<IActionResult> GetBeatmapset(int id, CancellationToken ct)
     {
         var beatmapset = await db.BeatmapSets.Include(s => s.Beatmaps).FirstOrDefaultAsync(s => s.Id == id, ct);
@@ -56,7 +56,7 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
                     cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
                     return NotFound();
                 }
-                
+
                 throw;
             }
 
@@ -65,7 +65,7 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
                 cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
                 return NotFound();
             }
-            
+
             beatmapset = response.ToEntity();
             db.BeatmapSets.Add(beatmapset);
             try
@@ -82,7 +82,7 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
         }
 
         var banchoBeatmapset = BanchoBeatmapSet.FromEntity(beatmapset);
-        
+
         return Content(JsonSerializer.Serialize(banchoBeatmapset, BanchoJson.Options), "application/json");
     }
 }

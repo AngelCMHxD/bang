@@ -10,10 +10,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Bang.Web.Controllers;
 
 [ApiController]
-[Route("api/v2")]
+[Route("api/v2/chat")]
 public class ChatController(BangDbContext db) : ControllerBase
 {
-    [HttpGet("chat/updates")]
+    [HttpGet("updates")]
     public async Task<IActionResult> GetChatUpdates(CancellationToken ct)
     {
         return Ok(new
@@ -22,9 +22,9 @@ public class ChatController(BangDbContext db) : ControllerBase
             silences = Array.Empty<object>()
         });
     }
-    
-    [HttpPost("chat/ack")]
-    [HttpGet("chat/ack")]
+
+    [HttpPost("ack")]
+    [HttpGet("ack")]
     public async Task<IActionResult> ChatAck(CancellationToken ct)
     {
         return Ok(new
@@ -32,8 +32,8 @@ public class ChatController(BangDbContext db) : ControllerBase
             silences = Array.Empty<object>(),
         });
     }
-    
-    [HttpGet("chat/channels")]
+
+    [HttpGet("channels")]
     public async Task<IActionResult> GetChatChannels(CancellationToken ct)
     {
         return Ok(Array.Empty<object>());
