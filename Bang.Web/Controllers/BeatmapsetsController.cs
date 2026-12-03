@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Bang.Database;
+using Bang.Database.Entities;
 using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -38,51 +39,56 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
     public async Task<IActionResult> GetBeatmapset(int id, CancellationToken ct)
     {
         var beatmapset = await db.BeatmapSets.Include(s => s.Beatmaps).FirstOrDefaultAsync(s => s.Id == id, ct);
-        if (beatmapset == null)
-        {
-            if (cache.TryGetValue("beatmapset_" + id, out string val))
-            {
-                if (val == "not_found")
-                    return NotFound();
-            }
+        
+        if (beatmapset != null)
+            beatmapset = await GetBeatmapSet(id, ct, beatmapset);
 
-            BanchoBeatmapSet? response;
-            try {
-                HttpClient client = factory.CreateClient("osu");
-                response = await client.GetFromJsonAsync<BanchoBeatmapSet>($"beatmapsets/{id}", BanchoJson.Options, cancellationToken: ct);
-            } catch (HttpRequestException ex) {
-                if (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
-                {
-                    cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
-                    return NotFound();
-                }
-
-                throw;
-            }
-
-            if (response == null)
-            {
-                cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
-                return NotFound();
-            }
-
-            beatmapset = response.ToEntity();
-            db.BeatmapSets.Add(beatmapset);
-            try
-            {
-                await db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                db.ChangeTracker.Clear();
-                beatmapset = await db.BeatmapSets
-                    .Include(s => s.Beatmaps)
-                    .FirstAsync(s => s.Id == id, ct);
-            }
-        }
-
+        if (beatmapset == null) return NotFound();
+        
         var banchoBeatmapset = BanchoBeatmapSet.FromEntity(beatmapset);
 
         return Content(JsonSerializer.Serialize(banchoBeatmapset, BanchoJson.Options), "application/json");
+    }
+
+    private async Task<BeatmapSet?> GetBeatmapSet(int id, CancellationToken ct, BeatmapSet? beatmapset)
+    {
+        if (cache.TryGetValue("beatmapset_" + id, out string? val))
+            if (val == "not_found") return null;
+        
+        BanchoBeatmapSet? response;
+        try
+        {
+            HttpClient client = factory.CreateClient("osu");
+            response = await client.GetFromJsonAsync<BanchoBeatmapSet>($"beatmapsets/{id}", BanchoJson.Options,
+                cancellationToken: ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            if (ex.StatusCode != System.Net.HttpStatusCode.NotFound) throw;
+            cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
+            return null;
+        }
+
+        if (response == null)
+        {
+            cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
+            return null;
+        }
+
+        beatmapset = response.ToEntity();
+        db.BeatmapSets.Add(beatmapset);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            beatmapset = await db.BeatmapSets
+                .Include(s => s.Beatmaps)
+                .FirstAsync(s => s.Id == id, ct);
+        }
+
+        return beatmapset;
     }
 }

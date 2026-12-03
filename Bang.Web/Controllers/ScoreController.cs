@@ -13,24 +13,25 @@ namespace Bang.Web.Controllers;
 [Route("api/v2/beatmaps/{beatmapId:int}")]
 public class ScoreController(BangDbContext db) : ControllerBase
 {
-    private int GetCurrentUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub")!);
+    private int GetCurrentUserId()
+    {
+        var id = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                 ?? User.FindFirstValue("sub")!;
+        return int.Parse(id);
+    }
     
     private static int ParseRulesetId(string? rulesetId)
     {
         if (string.IsNullOrWhiteSpace(rulesetId))
             return 0;
 
-        switch (rulesetId)
+        return rulesetId switch
         {
-            case "taiko":
-                return 1;
-            case "fruits":
-                return 2;
-            case "mania":
-                return 3;
-            default:
-                return 0;
-        }
+            "taiko" => 1,
+            "fruits" => 2,
+            "mania" => 3,
+            _ => 0
+        };
     }
     
     [Authorize]
@@ -105,8 +106,11 @@ public class ScoreController(BangDbContext db) : ControllerBase
         
         db.Scores.Add(score);
         await db.SaveChangesAsync(ct);
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user == null) return BadRequest();
         
-        score.User = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        score.User = user;
         
         return Content(JsonSerializer.Serialize(BanchoScore.FromEntity(score), BanchoJson.Options), "application/json");
     }

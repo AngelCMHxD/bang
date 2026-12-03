@@ -81,10 +81,8 @@ public class UsersController(BangDbContext db) : ControllerBase
     public async Task<IActionResult> GetNotificationWebsocket(CancellationToken ct)
     {
         if (!HttpContext.WebSockets.IsWebSocketRequest)
-        {
             return BadRequest();
-        }
-    
+        
         using var webSocket = await HttpContext.WebSockets.AcceptWebSocketAsync(); 
         var buffer = new byte[1024];
 

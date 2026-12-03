@@ -15,7 +15,11 @@ namespace Bang.Web.Controllers;
 public class RootController(BangDbContext db) : ControllerBase
 {
     [HttpPost("users")]
-    public async Task<IActionResult> CreateUser([FromForm(Name = "user[username]")] string username, [FromForm(Name = "user[user_email]")] string email, [FromForm(Name = "user[password]")] string password, CancellationToken ct)
+    public async Task<IActionResult> CreateUser(
+        [FromForm(Name = "user[username]")] string username,
+        [FromForm(Name = "user[user_email]")] string email,
+        [FromForm(Name = "user[password]")] string password,
+        CancellationToken ct)
     {
         if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
             return BadRequest(new { error = "invalid_request" });
