@@ -39,18 +39,17 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
     public async Task<IActionResult> GetBeatmapset(int id, CancellationToken ct)
     {
         var beatmapset = await db.BeatmapSets.Include(s => s.Beatmaps).FirstOrDefaultAsync(s => s.Id == id, ct);
-        
-        if (beatmapset != null)
-            beatmapset = await GetBeatmapSet(id, ct, beatmapset);
+
+        beatmapset ??= await FetchBeatmapset(id, ct);
 
         if (beatmapset == null) return NotFound();
-        
+
         var banchoBeatmapset = BanchoBeatmapSet.FromEntity(beatmapset);
 
         return Content(JsonSerializer.Serialize(banchoBeatmapset, BanchoJson.Options), "application/json");
     }
 
-    private async Task<BeatmapSet?> GetBeatmapSet(int id, CancellationToken ct, BeatmapSet? beatmapset)
+    private async Task<BeatmapSet?> FetchBeatmapset(int id, CancellationToken ct)
     {
         if (cache.TryGetValue("beatmapset_" + id, out string? val))
             if (val == "not_found") return null;
@@ -75,7 +74,7 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
             return null;
         }
 
-        beatmapset = response.ToEntity();
+        var beatmapset = response.ToEntity();
         db.BeatmapSets.Add(beatmapset);
         try
         {

@@ -70,7 +70,8 @@ public class BeatmapsController(BangDbContext db, IHttpClientFactory factory, IM
                 .FirstOrDefaultAsync(s => s.Id == set.Id, ct);
           
             if (existingSet != null)
-                return existingSet.Beatmaps.FirstOrDefault(b => b.Id == response.Id);
+                return existingSet.Beatmaps.FirstOrDefault(b => b.Id == response.Id)
+                       ?? response.ToEntity();
 
             var setEntity = set.ToEntity();
             db.BeatmapSets.Add(setEntity);
