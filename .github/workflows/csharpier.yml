@@ -1,0 +1,38 @@
+name: CSharpier Format
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install CSharpier
+        run: dotnet tool install -g csharpier
+
+      - name: Format code with CSharpier
+        run: csharpier format .
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: 'style: format code with CSharpier'
+          title: 'style: format code with CSharpier'
+          body: 'Automated code formatting by CSharpier.'
+          branch: csharpier/format
+          delete-branch: true
