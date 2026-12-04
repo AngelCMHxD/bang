@@ -1,0 +1,3 @@
+[submodule "bang-client"]
+	path = bang-client
+	url = https://github.com/AngelCMHxD/bang-client.git

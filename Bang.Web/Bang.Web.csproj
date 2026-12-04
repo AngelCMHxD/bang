@@ -24,6 +24,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\bang-client\osu.Game\osu.Game.csproj" />
+    <ProjectReference Include="..\bang-client\osu.Game\osu.Game.csproj" />
   </ItemGroup>
 </Project>
