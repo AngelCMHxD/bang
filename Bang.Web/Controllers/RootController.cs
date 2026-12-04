@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Security.Claims;
 using Bang.Database;
+using Bang.Database.Entities;
 using Bang.Web.Auth;
 using Bang.Web.Mapping;
 using Microsoft.AspNetCore.Authorization;
@@ -49,6 +50,13 @@ public class RootController(BangDbContext db) : ControllerBase
 		};
 
 		db.Users.Add(user);
+		await db.SaveChangesAsync(ct);
+
+		for (int rulesetId = 0; rulesetId < 4; rulesetId++)
+		{
+			db.UserStatistics.Add(new UserStatistic { UserId = user.Id, RulesetId = rulesetId });
+		}
+
 		await db.SaveChangesAsync(ct);
 
 		return Ok(new { id = user.Id });

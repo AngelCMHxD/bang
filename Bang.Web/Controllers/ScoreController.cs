@@ -258,8 +258,11 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 			ct
 		);
 
-		if (stats == null)
-			return;
+		if (stats == null) // just in case
+		{
+			stats = new UserStatistic { UserId = userId, RulesetId = newScore.RulesetId };
+			db.UserStatistics.Add(stats);
+		}
 
 		long classicScore = newScore.LegacyScore ?? newScore.TotalScore;
 
