@@ -1,11 +1,15 @@
 using System.Net.WebSockets;
 using System.Security.Claims;
+using System.Text.Json;
 using Bang.Database;
+using Bang.Database.Entities;
 using Bang.Web.Auth;
 using Bang.Web.Mapping;
+using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using osu.Game.Users;
 
 namespace Bang.Web.Controllers;
 
@@ -13,35 +17,78 @@ namespace Bang.Web.Controllers;
 [Route("api/v2")]
 public class UsersController(BangDbContext db) : ControllerBase
 {
+	private async Task<IActionResult> BuildUserResponse(
+		IQueryable<User> user,
+		string? ruleset,
+		CancellationToken ct
+	)
+	{
+		var userEntity = await user.AsNoTracking()
+			.Include(u => u.Statistics)
+			.FirstOrDefaultAsync(ct);
+
+		if (userEntity is null)
+			return NotFound();
+
+		int rulesetId = ruleset switch
+		{
+			"taiko" => 1,
+			"fruits" => 2,
+			"mania" => 3,
+			_ => 0,
+		};
+		var stats = userEntity.Statistics.FirstOrDefault(s => s.RulesetId == rulesetId);
+
+		if (stats is not { PP: > 0 })
+			return Ok(BanchoUser.FromEntity(userEntity, rulesetId, null, null));
+
+		int? globalRank =
+			await db.UserStatistics.CountAsync(s => s.RulesetId == rulesetId && s.PP > stats.PP, ct)
+			+ 1;
+
+		int? countryRank = null;
+		if (!string.IsNullOrEmpty(userEntity.CountryCode))
+		{
+			countryRank =
+				await db.UserStatistics.CountAsync(
+					s =>
+						s.RulesetId == rulesetId
+						&& s.PP > stats.PP
+						&& s.User.CountryCode == userEntity.CountryCode,
+					ct
+				) + 1;
+		}
+
+		var apiUser = BanchoUser.FromEntity(userEntity, rulesetId, globalRank, countryRank);
+		return Content(JsonSerializer.Serialize(apiUser, BanchoJson.Options), "application/json");
+	}
+
 	[Authorize]
 	[HttpGet("me/{ruleset?}")]
 	public async Task<IActionResult> GetMe(string? ruleset, CancellationToken ct)
 	{
 		int userId = User.GetUserId();
 
-		var user = await db
-			.Users.AsNoTracking()
-			.Include(u => u.Statistics)
-			.FirstOrDefaultAsync(u => u.Id == userId, ct);
-
-		if (user is null)
-			return NotFound();
-
-		return Ok(user.ToApiUser(ruleset));
+		var user = db.Users.Where(u => u.Id == userId);
+		return await BuildUserResponse(user, ruleset, ct);
 	}
 
-	[HttpGet("users/{id:int}/{ruleset?}")]
-	public async Task<IActionResult> GetUser(int id, string? ruleset, CancellationToken ct)
+	[HttpGet("users/{user:string}/{ruleset?}")]
+	public async Task<IActionResult> GetUser(
+		string user,
+		string? ruleset,
+		[FromQuery] string? key,
+		CancellationToken ct
+	)
 	{
-		var user = await db
-			.Users.AsNoTracking()
-			.Include(u => u.Statistics)
-			.FirstOrDefaultAsync(u => u.Id == id, ct);
+		if (key != "username" && int.TryParse(user, out int userId))
+		{
+			var query = db.Users.Where(u => u.Id == userId);
+			return await BuildUserResponse(query, ruleset, ct);
+		}
 
-		if (user is null)
-			return NotFound();
-
-		return Ok(user.ToApiUser(ruleset));
+		var usernameQuery = db.Users.Where(u => u.Username.ToLower() == user.ToLower());
+		return await BuildUserResponse(usernameQuery, ruleset, ct);
 	}
 
 	[HttpGet("friends")]

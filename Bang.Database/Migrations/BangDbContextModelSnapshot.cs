@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204054656_add isranked to db";
+    public override string LastMigrationId => "20261204062553_remove global and country ranks from user stats";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -517,12 +517,6 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<double>("Accuracy")
                     .HasColumnType("double precision");
-
-                b.Property<int?>("CountryRank")
-                    .HasColumnType("integer");
-
-                b.Property<int?>("GlobalRank")
-                    .HasColumnType("integer");
 
                 b.Property<int>("LevelCurrent")
                     .HasColumnType("integer");

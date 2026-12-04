@@ -8,8 +8,6 @@ public class UserStatistic
 	public int LevelCurrent { get; set; } = 1;
 	public int LevelProgress { get; set; }
 	public double PP { get; set; }
-	public int? GlobalRank { get; set; }
-	public int? CountryRank { get; set; }
 	public long RankedScore { get; set; }
 	public double Accuracy { get; set; } = 100.0;
 	public int PlayCount { get; set; }

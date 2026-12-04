@@ -1,0 +1,182 @@
+using System.Text.Json.Serialization;
+using Bang.Database.Entities;
+
+namespace Bang.Web.Mapping.BanchoAPI;
+
+public class BanchoUser
+{
+	public int Id { get; set; }
+	public string Username { get; set; } = string.Empty;
+	public string CountryCode { get; set; } = "XX";
+	public string AvatarUrl { get; set; } = string.Empty;
+	public string CoverUrl { get; set; } = string.Empty;
+	public bool IsActive { get; set; } = true;
+	public bool IsBot { get; set; }
+	public bool IsDeleted { get; set; }
+	public bool IsOnline { get; set; } = true;
+	public bool IsSupporter { get; set; } = true;
+	public int SupportLevel { get; set; } = 3;
+
+	[JsonPropertyName("playmode")]
+	public string PlayMode { get; set; } = "osu";
+
+	public DateTimeOffset JoinDate { get; set; } = DateTimeOffset.UtcNow;
+	public BanchoUserStatistics Statistics { get; set; } = new();
+
+	public static int ParseRulesetId(string? ruleset) =>
+		ruleset switch
+		{
+			"taiko" => 1,
+			"fruits" => 2,
+			"mania" => 3,
+			_ => 0,
+		};
+
+	public static string GetRulesetShortName(int rulesetId) =>
+		rulesetId switch
+		{
+			1 => "taiko",
+			2 => "fruits",
+			3 => "mania",
+			_ => "osu",
+		};
+
+	public static BanchoUser FromEntity(
+		User user,
+		int rulesetId = 0,
+		int? globalRank = null,
+		int? countryRank = null
+	)
+	{
+		UserStatistic? stats = user.Statistics.FirstOrDefault(s => s.RulesetId == rulesetId);
+
+		return new BanchoUser
+		{
+			Id = user.Id,
+			Username = user.Username,
+			CountryCode = string.IsNullOrWhiteSpace(user.CountryCode) ? "XX" : user.CountryCode,
+			AvatarUrl = string.IsNullOrEmpty(user.AvatarUrl)
+				? "http://localhost:5252/avatars/default.png"
+				: user.AvatarUrl,
+			IsBot = user.IsBot,
+			PlayMode = GetRulesetShortName(rulesetId),
+			Statistics = stats is null
+				? new BanchoUserStatistics()
+				: BanchoUserStatistics.FromEntity(stats, globalRank, countryRank),
+		};
+	}
+}
+
+public class BanchoUserStatistics
+{
+	public BanchoLevelInfo Level { get; set; } = new();
+
+	[JsonPropertyName("pp")]
+	public double PP { get; set; }
+
+	public int? GlobalRank { get; set; }
+	public int? CountryRank { get; set; }
+	public long RankedScore { get; set; }
+
+	[JsonPropertyName("hit_accuracy")]
+	public double HitAccuracy { get; set; }
+
+	public int PlayCount { get; set; }
+	public int PlayTime { get; set; }
+	public long TotalScore { get; set; }
+	public long TotalHits { get; set; }
+
+	[JsonPropertyName("maximum_combo")]
+	public int MaximumCombo { get; set; }
+
+	public int ReplaysWatchedByOthers { get; set; }
+	public bool IsRanked { get; set; }
+
+	[JsonPropertyName("grade_counts")]
+	public BanchoGradeCounts GradeCounts { get; set; } = new();
+
+	public static BanchoUserStatistics FromEntity(
+		UserStatistic stats,
+		int? globalRank = null,
+		int? countryRank = null
+	)
+	{
+		var (current, progress) = CalculateLevel(stats.TotalScore);
+
+		return new BanchoUserStatistics
+		{
+			Level = new BanchoLevelInfo { Current = current, Progress = progress },
+			PP = stats.PP,
+			GlobalRank = globalRank,
+			CountryRank = countryRank,
+			RankedScore = stats.RankedScore,
+			HitAccuracy = stats.Accuracy,
+			PlayCount = stats.PlayCount,
+			TotalScore = stats.TotalScore,
+			TotalHits = stats.TotalHits,
+			MaximumCombo = stats.MaxCombo,
+			IsRanked = globalRank is not null,
+			GradeCounts = new BanchoGradeCounts
+			{
+				SS = stats.SSCount,
+				SSH = stats.SSPlusCount,
+				S = stats.SCount,
+				SH = stats.SPlusCount,
+				A = stats.ACount,
+			},
+		};
+	}
+
+	private static (int Current, int Progress) CalculateLevel(long totalScore)
+	{
+		int level = 1;
+		while (ScoreForLevel(level + 1) <= totalScore)
+			level++;
+
+		long currentReq = ScoreForLevel(level);
+		long nextReq = ScoreForLevel(level + 1);
+		int progress =
+			nextReq > currentReq
+				? (int)((totalScore - currentReq) * 100 / (nextReq - currentReq))
+				: 0;
+
+		return (level, Math.Clamp(progress, 0, 99));
+	}
+
+	private static long ScoreForLevel(int n)
+	{
+		if (n <= 1)
+			return 0;
+
+		if (n <= 100)
+			return (long)(
+				5000.0 / 3.0 * (4L * n * n * n - 3L * n * n - n) + 1.25 * Math.Pow(1.8, n - 60)
+			);
+
+		return 26_931_190_827L + 99_999_999_999L * (n - 100);
+	}
+}
+
+public class BanchoLevelInfo
+{
+	public int Current { get; set; } = 1;
+	public int Progress { get; set; }
+}
+
+public class BanchoGradeCounts
+{
+	[JsonPropertyName("ss")]
+	public int SS { get; set; }
+
+	[JsonPropertyName("ssh")]
+	public int SSH { get; set; }
+
+	[JsonPropertyName("s")]
+	public int S { get; set; }
+
+	[JsonPropertyName("sh")]
+	public int SH { get; set; }
+
+	[JsonPropertyName("a")]
+	public int A { get; set; }
+}

@@ -32,8 +32,6 @@ public static class DbSeeder
 				{
 					RulesetId = rulesetId,
 					PP = 1000,
-					GlobalRank = 1,
-					CountryRank = 1,
 					Accuracy = 99.5,
 					PlayCount = 100,
 					SSCount = 1,

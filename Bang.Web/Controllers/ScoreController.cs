@@ -266,7 +266,7 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 		stats.PlayCount += 1;
 		stats.TotalScore += classicScore;
 
-		if (!newScore.Passed)
+		if (!newScore.Passed || !newScore.IsRanked)
 		{
 			await db.SaveChangesAsync(ct);
 			return;
@@ -297,39 +297,49 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 		var passedScores = await db
 			.Scores.AsNoTracking()
 			.Where(s =>
-				s.UserId == userId
-				&& s.RulesetId == newScore.RulesetId
-				&& s.Passed
-				&& s.IsRanked
-				&& s.PP != null
+				s.UserId == userId && s.RulesetId == newScore.RulesetId && s.Passed && s.IsRanked
 			)
 			.Select(s => new
 			{
 				s.BeatmapId,
-				PP = s.PP!.Value,
+				s.PP,
 				s.Accuracy,
+				s.TotalScore,
+				s.Rank,
 			})
 			.ToListAsync(ct);
 
-		var bestPerMap = passedScores
+		var bestGradePerMap = passedScores
 			.GroupBy(s => s.BeatmapId)
-			.Select(g => g.OrderByDescending(x => x.PP).First())
-			.OrderByDescending(x => x.PP)
+			.Select(g => g.OrderByDescending(x => x.TotalScore).First().Rank)
+			.ToList();
+
+		stats.SSCount = bestGradePerMap.Count(r => r == "X");
+		stats.SSPlusCount = bestGradePerMap.Count(r => r == "XH");
+		stats.SCount = bestGradePerMap.Count(r => r == "S");
+		stats.SPlusCount = bestGradePerMap.Count(r => r == "SH");
+		stats.ACount = bestGradePerMap.Count(r => r == "A");
+
+		var bestPPPerMap = passedScores
+			.Where(s => s.PP != null)
+			.GroupBy(s => s.BeatmapId)
+			.Select(g => g.OrderByDescending(x => x.PP!.Value).First())
+			.OrderByDescending(x => x.PP!.Value)
 			.ToList();
 
 		double weightedPp = 0;
 		double weightedAcc = 0;
 		double weightSum = 0;
 
-		for (int i = 0; i < Math.Min(bestPerMap.Count, 100); i++)
+		for (int i = 0; i < Math.Min(bestPPPerMap.Count, 100); i++)
 		{
 			double weight = Math.Pow(0.95, i);
-			weightedPp += bestPerMap[i].PP * weight;
-			weightedAcc += bestPerMap[i].Accuracy * weight;
+			weightedPp += bestPPPerMap[i].PP!.Value * weight;
+			weightedAcc += bestPPPerMap[i].Accuracy * weight;
 			weightSum += weight;
 		}
 
-		double bonusPp = 416.6667 * (1.0 - Math.Pow(0.995, Math.Min(bestPerMap.Count, 1000)));
+		double bonusPp = 416.6667 * (1.0 - Math.Pow(0.995, Math.Min(bestPPPerMap.Count, 1000)));
 		stats.PP = weightedPp + bonusPp;
 
 		if (weightSum > 0)
