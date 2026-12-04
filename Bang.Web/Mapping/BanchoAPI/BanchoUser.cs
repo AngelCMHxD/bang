@@ -23,6 +23,21 @@ public class BanchoUser
 	public DateTimeOffset JoinDate { get; set; } = DateTimeOffset.UtcNow;
 	public BanchoUserStatistics Statistics { get; set; } = new();
 
+	public string[] ProfileOrder { get; set; } =
+	["me", "recent_activity", "top_ranks", "medals", "historical", "beatmaps", "kudosu"];
+
+	public object[] UserAchievements { get; set; } = [];
+	public object[] MonthlyPlaycounts { get; set; } = [];
+	public object[] ReplaysWatchedCounts { get; set; } = [];
+	public object[] Badges { get; set; } = [];
+	public object[] Groups { get; set; } = [];
+	public object[] AccountHistory { get; set; } = [];
+	public object[] ActiveTournamentBanners { get; set; } = [];
+	public string[] PreviousUsernames { get; set; } = [];
+	public BanchoKudosu Kudosu { get; set; } = new();
+	public BanchoUserPage Page { get; set; } = new();
+	public BanchoUserCover Cover { get; set; } = new();
+
 	public static int ParseRulesetId(string? ruleset) =>
 		ruleset switch
 		{
@@ -60,6 +75,7 @@ public class BanchoUser
 				: user.AvatarUrl,
 			IsBot = user.IsBot,
 			PlayMode = GetRulesetShortName(rulesetId),
+			JoinDate = user.CreatedAt,
 			Statistics = stats is null
 				? new BanchoUserStatistics()
 				: BanchoUserStatistics.FromEntity(stats, globalRank, countryRank),
@@ -179,4 +195,23 @@ public class BanchoGradeCounts
 
 	[JsonPropertyName("a")]
 	public int A { get; set; }
+}
+
+public class BanchoKudosu
+{
+	public int Total { get; set; }
+	public int Available { get; set; }
+}
+
+public class BanchoUserPage
+{
+	public string Html { get; set; } = string.Empty;
+	public string Raw { get; set; } = string.Empty;
+}
+
+public class BanchoUserCover
+{
+	public string? CustomUrl { get; set; }
+	public string Url { get; set; } = string.Empty;
+	public int? Id { get; set; }
 }
