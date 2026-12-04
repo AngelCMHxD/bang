@@ -147,4 +147,130 @@ public class UsersController(BangDbContext db) : ControllerBase
 
 		return Empty;
 	}
+
+	[HttpGet("users/{userId:int}/scores/{type}")]
+	public async Task<IActionResult> GetUserScores(
+		int userId,
+		string type,
+		CancellationToken ct,
+		[FromQuery] string? mode = null,
+		[FromQuery] int limit = 50,
+		[FromQuery] int offset = 0,
+		[FromQuery(Name = "include_fails")] string? includeFails = null
+	)
+	{
+		limit = Math.Clamp(limit, 1, 100);
+		offset = Math.Max(offset, 0);
+		int rulesetId = BanchoUser.ParseRulesetId(mode);
+		bool withFails =
+			includeFails == "1"
+			|| string.Equals(includeFails, "true", StringComparison.OrdinalIgnoreCase);
+
+		List<Score> scores = type.ToLowerInvariant() switch
+		{
+			"best" => await GetBestScoresAsync(userId, rulesetId, offset, limit, ct),
+			"recent" => await GetRecentScoresAsync(userId, rulesetId, withFails, offset, limit, ct),
+			"firsts" => await GetFirstPlaceScoresAsync(userId, rulesetId, offset, limit, ct),
+			_ => [],
+		};
+
+		var payload = scores.Select(BanchoScore.FromEntity).ToList();
+
+		return Content(JsonSerializer.Serialize(payload, BanchoJson.Options), "application/json");
+	}
+
+	private IQueryable<Score> ScoreDetails() =>
+		db
+			.Scores.AsNoTracking()
+			.Include(s => s.User)
+			.Include(s => s.Beatmap)
+				.ThenInclude(b => b.Beatmapset);
+
+	private Task<List<Score>> GetBestScoresAsync(
+		int userId,
+		int rulesetId,
+		int offset,
+		int limit,
+		CancellationToken ct
+	)
+	{
+		var bestIds = db
+			.Scores.Where(s =>
+				s.UserId == userId
+				&& s.RulesetId == rulesetId
+				&& s.Passed
+				&& s.IsRanked
+				&& s.PP != null
+			)
+			.GroupBy(s => s.BeatmapId)
+			.Select(g =>
+				g.OrderByDescending(s => s.PP)
+					.ThenByDescending(s => s.TotalScore)
+					.Select(s => new { s.Id, PP = s.PP!.Value })
+					.First()
+			)
+			.OrderByDescending(x => x.PP)
+			.Skip(offset)
+			.Take(limit)
+			.Select(x => x.Id);
+
+		return ScoreDetails()
+			.Where(s => bestIds.Contains(s.Id))
+			.OrderByDescending(s => s.PP)
+			.ToListAsync(ct);
+	}
+
+	private Task<List<Score>> GetRecentScoresAsync(
+		int userId,
+		int rulesetId,
+		bool includeFails,
+		int offset,
+		int limit,
+		CancellationToken ct
+	)
+	{
+		var query = ScoreDetails().Where(s => s.UserId == userId && s.RulesetId == rulesetId);
+
+		if (!includeFails)
+			query = query.Where(s => s.Passed);
+
+		return query
+			.OrderByDescending(s => s.EndedAt)
+			.ThenByDescending(s => s.Id)
+			.Skip(offset)
+			.Take(limit)
+			.ToListAsync(ct);
+	}
+
+	private Task<List<Score>> GetFirstPlaceScoresAsync(
+		int userId,
+		int rulesetId,
+		int offset,
+		int limit,
+		CancellationToken ct
+	)
+	{
+		return ScoreDetails()
+			.Where(s =>
+				s.UserId == userId
+				&& s.RulesetId == rulesetId
+				&& s.Passed
+				&& s.IsRanked
+				&& !db.Scores.Any(other =>
+					other.BeatmapId == s.BeatmapId
+					&& other.RulesetId == rulesetId
+					&& other.Passed
+					&& other.IsRanked
+					&& (
+						other.TotalScore > s.TotalScore
+						|| (other.TotalScore == s.TotalScore && other.Id < s.Id)
+					)
+				)
+			)
+			.OrderByDescending(s => s.EndedAt)
+			.ThenByDescending(s => s.Id)
+			.Skip(offset)
+			.Take(limit)
+			.ToListAsync(ct);
+	}
 }

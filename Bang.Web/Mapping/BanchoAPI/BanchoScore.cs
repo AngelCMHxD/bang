@@ -46,7 +46,14 @@ public class BanchoScore
 	public DateTimeOffset? StartedAt { get; set; }
 	public DateTimeOffset EndedAt { get; set; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public BanchoScoreUser? User { get; set; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public BanchoBeatmap? Beatmap { get; set; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public BanchoBeatmapSet? Beatmapset { get; set; }
 
 	public static BanchoScore FromEntity(Score score)
 	{
@@ -67,6 +74,7 @@ public class BanchoScore
 			Passed = score.Passed,
 			PP = score.PP,
 			HasReplay = score.HasReplay,
+			Ranked = score.IsRanked,
 			StartedAt = score.StartedAt,
 			EndedAt = score.EndedAt,
 			Mods = modsDoc.RootElement.Clone(),
@@ -78,9 +86,19 @@ public class BanchoScore
 				{
 					Id = score.User.Id,
 					Username = score.User.Username,
-					CountryCode = score.User.CountryCode,
-					AvatarUrl = $"https://a.ppy.sh/{score.User.Id}",
+					CountryCode = string.IsNullOrWhiteSpace(score.User.CountryCode)
+						? "XX"
+						: score.User.CountryCode,
+					AvatarUrl = string.IsNullOrEmpty(score.User.AvatarUrl)
+						? "http://localhost:5252/avatars/default.png"
+						: score.User.AvatarUrl,
 				},
+			Beatmap = score.Beatmap is null
+				? null
+				: BanchoBeatmap.FromEntity(score.Beatmap, includeSet: false),
+			Beatmapset = score.Beatmap?.Beatmapset is null
+				? null
+				: BanchoBeatmapSet.FromEntity(score.Beatmap.Beatmapset, includeBeatmaps: false),
 		};
 	}
 }
