@@ -13,6 +13,7 @@ public class Score
 	public string Rank { get; set; } = string.Empty;
 	public bool Passed { get; set; }
 	public double? PP { get; set; }
+	public double? LegacyScore { get; set; }
 	public bool HasReplay { get; set; }
 
 	public string ModsJson { get; set; } = "[]";

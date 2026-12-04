@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201001412_make total score a long instead of int";
+    public override string LastMigrationId => "20261204041753_add legacyscore for future osu-stable support";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -351,6 +351,9 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool>("HasReplay")
                     .HasColumnType("boolean");
+
+                b.Property<double?>("LegacyScore")
+                    .HasColumnType("double precision");
 
                 b.Property<int>("MaxCombo")
                     .HasColumnType("integer");
