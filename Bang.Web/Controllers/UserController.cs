@@ -178,7 +178,7 @@ public class UsersController(BangDbContext db) : ControllerBase
 			.Distinct()
 			.Select(beatmapId =>
 				eligible
-					.Where(s => s.BeatmapId == beatmapId)
+					.Where(s => s.BeatmapId == beatmapId && s.IsRanked)
 					.OrderByDescending(s => s.PP)
 					.ThenByDescending(s => s.TotalScore)
 					.ThenBy(s => s.Id)
@@ -229,7 +229,7 @@ public class UsersController(BangDbContext db) : ControllerBase
 		var passedInMode = db.Scores.Where(s => s.RulesetId == rulesetId && s.Passed);
 
 		var firstPlaceIds = passedInMode
-			.Where(s => s.UserId == userId)
+			.Where(s => s.UserId == userId && s.IsRanked)
 			.Select(s => s.BeatmapId)
 			.Distinct()
 			.Select(beatmapId =>
