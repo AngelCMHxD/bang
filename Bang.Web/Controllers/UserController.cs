@@ -73,7 +73,7 @@ public class UsersController(BangDbContext db) : ControllerBase
 		return await BuildUserResponse(user, ruleset, ct);
 	}
 
-	[HttpGet("users/{user:string}/{ruleset?}")]
+	[HttpGet("users/{user}/{ruleset?}")]
 	public async Task<IActionResult> GetUser(
 		string user,
 		string? ruleset,
