@@ -8,49 +8,49 @@ using Microsoft.Extensions.Options;
 namespace Bang.Web.Auth;
 
 public class OAuthTokenAuthenticationHandler(
-    IOptionsMonitor<AuthenticationSchemeOptions> options,
-    ILoggerFactory logger,
-    UrlEncoder encoder,
-    BangDbContext db)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+	IOptionsMonitor<AuthenticationSchemeOptions> options,
+	ILoggerFactory logger,
+	UrlEncoder encoder,
+	BangDbContext db
+) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
-    public static string SchemeName = "BangBearer";
-    
-    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        if (!Request.Headers.TryGetValue("Authorization", out var headerValues))
-            return AuthenticateResult.NoResult();
+	public static string SchemeName = "BangBearer";
 
-        var header = headerValues.ToString();
-        if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-            return AuthenticateResult.NoResult();
+	protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+	{
+		if (!Request.Headers.TryGetValue("Authorization", out var headerValues))
+			return AuthenticateResult.NoResult();
 
-        var rawToken = header.Split(" ", 2)[1].Trim();
+		var header = headerValues.ToString();
+		if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+			return AuthenticateResult.NoResult();
 
-        if (string.IsNullOrEmpty(rawToken))
-            return AuthenticateResult.Fail("No bearer token");
+		var rawToken = header.Split(" ", 2)[1].Trim();
 
-        var token = await db.OAuthTokens
-            .AsNoTracking()
-            .Include(t => t.User)
-            .FirstOrDefaultAsync(t => t.AccessToken == rawToken);
+		if (string.IsNullOrEmpty(rawToken))
+			return AuthenticateResult.Fail("No bearer token");
 
-        if (token == null || token.RevokedAt != null || token.ExpiresAt < DateTime.UtcNow)
-            return AuthenticateResult.Fail("Invalid or expired token");
+		var token = await db
+			.OAuthTokens.AsNoTracking()
+			.Include(t => t.User)
+			.FirstOrDefaultAsync(t => t.AccessToken == rawToken);
 
-        if (token.User.IsRestricted)
-            return AuthenticateResult.Fail("Restricted user");
+		if (token == null || token.RevokedAt != null || token.ExpiresAt < DateTime.UtcNow)
+			return AuthenticateResult.Fail("Invalid or expired token");
 
-        var claims = new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, token.User.Id.ToString()),
-            new Claim(ClaimTypes.Name, token.User.Username)
-        };
-        
-        var identity = new ClaimsIdentity(claims, SchemeName);
-        var principal = new ClaimsPrincipal(identity);
-        var ticket = new AuthenticationTicket(principal, SchemeName);
+		if (token.User.IsRestricted)
+			return AuthenticateResult.Fail("Restricted user");
 
-        return AuthenticateResult.Success(ticket);
-    }
+		var claims = new[]
+		{
+			new Claim(ClaimTypes.NameIdentifier, token.User.Id.ToString()),
+			new Claim(ClaimTypes.Name, token.User.Username),
+		};
+
+		var identity = new ClaimsIdentity(claims, SchemeName);
+		var principal = new ClaimsPrincipal(identity);
+		var ticket = new AuthenticationTicket(principal, SchemeName);
+
+		return AuthenticateResult.Success(ticket);
+	}
 }

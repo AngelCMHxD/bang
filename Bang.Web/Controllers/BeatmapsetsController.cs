@@ -10,84 +10,97 @@ namespace Bang.Web.Controllers;
 
 [ApiController]
 [Route("api/v2/beatmapsets")]
-public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory, IMemoryCache cache) : ControllerBase
+public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory, IMemoryCache cache)
+	: ControllerBase
 {
-    [HttpGet("search")]
-    public async Task<IActionResult> SearchBeatmapsets(CancellationToken ct)
-    {
+	[HttpGet("search")]
+	public async Task<IActionResult> SearchBeatmapsets(CancellationToken ct)
+	{
+		HttpClient client = factory.CreateClient("osu");
+		HttpResponseMessage response = await client.GetAsync(
+			$"beatmapsets/search{Request.QueryString}",
+			ct
+		);
+		string body = await response.Content.ReadAsStringAsync(ct);
 
-        HttpClient client = factory.CreateClient("osu");
-        HttpResponseMessage response = await client.GetAsync($"beatmapsets/search{Request.QueryString}", ct);
-        string body = await response.Content.ReadAsStringAsync(ct);
+		return new ContentResult
+		{
+			Content = body,
+			ContentType = "application/json",
+			StatusCode = (int)response.StatusCode,
+		};
+	}
 
-        return new ContentResult
-        {
-            Content = body,
-            ContentType = "application/json",
-            StatusCode = (int)response.StatusCode
-        };
+	[HttpGet("{id:int}/download")]
+	public IActionResult DownloadBeatmapset(int id, int noVideo = 0)
+	{
+		return Redirect($"https://catboy.best/d/{id}{(noVideo == 1 ? "n" : "")}");
+	}
 
-    }
+	[HttpGet("{id:int}")]
+	public async Task<IActionResult> GetBeatmapset(int id, CancellationToken ct)
+	{
+		var beatmapset = await db
+			.BeatmapSets.Include(s => s.Beatmaps)
+			.FirstOrDefaultAsync(s => s.Id == id, ct);
 
-    [HttpGet("{id:int}/download")]
-    public IActionResult DownloadBeatmapset(int id, int noVideo = 0)
-    {
-        return Redirect($"https://catboy.best/d/{id}{(noVideo == 1 ? "n" : "")}");
-    }
+		beatmapset ??= await FetchBeatmapset(id, ct);
 
-    [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetBeatmapset(int id, CancellationToken ct)
-    {
-        var beatmapset = await db.BeatmapSets.Include(s => s.Beatmaps).FirstOrDefaultAsync(s => s.Id == id, ct);
+		if (beatmapset == null)
+			return NotFound();
 
-        beatmapset ??= await FetchBeatmapset(id, ct);
+		var banchoBeatmapset = BanchoBeatmapSet.FromEntity(beatmapset);
 
-        if (beatmapset == null) return NotFound();
+		return Content(
+			JsonSerializer.Serialize(banchoBeatmapset, BanchoJson.Options),
+			"application/json"
+		);
+	}
 
-        var banchoBeatmapset = BanchoBeatmapSet.FromEntity(beatmapset);
+	private async Task<BeatmapSet?> FetchBeatmapset(int id, CancellationToken ct)
+	{
+		if (cache.TryGetValue("beatmapset_" + id, out string? val))
+			if (val == "not_found")
+				return null;
 
-        return Content(JsonSerializer.Serialize(banchoBeatmapset, BanchoJson.Options), "application/json");
-    }
+		BanchoBeatmapSet? response;
+		try
+		{
+			HttpClient client = factory.CreateClient("osu");
+			response = await client.GetFromJsonAsync<BanchoBeatmapSet>(
+				$"beatmapsets/{id}",
+				BanchoJson.Options,
+				cancellationToken: ct
+			);
+		}
+		catch (HttpRequestException ex)
+		{
+			if (ex.StatusCode != System.Net.HttpStatusCode.NotFound)
+				throw;
+			cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
+			return null;
+		}
 
-    private async Task<BeatmapSet?> FetchBeatmapset(int id, CancellationToken ct)
-    {
-        if (cache.TryGetValue("beatmapset_" + id, out string? val))
-            if (val == "not_found") return null;
-        
-        BanchoBeatmapSet? response;
-        try
-        {
-            HttpClient client = factory.CreateClient("osu");
-            response = await client.GetFromJsonAsync<BanchoBeatmapSet>($"beatmapsets/{id}", BanchoJson.Options,
-                cancellationToken: ct);
-        }
-        catch (HttpRequestException ex)
-        {
-            if (ex.StatusCode != System.Net.HttpStatusCode.NotFound) throw;
-            cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
-            return null;
-        }
+		if (response == null)
+		{
+			cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
+			return null;
+		}
 
-        if (response == null)
-        {
-            cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
-            return null;
-        }
+		var beatmapset = response.ToEntity();
+		db.BeatmapSets.Add(beatmapset);
+		try
+		{
+			await db.SaveChangesAsync(ct);
+		}
+		catch (DbUpdateException)
+		{
+			db.ChangeTracker.Clear();
+			beatmapset = await db
+				.BeatmapSets.Include(s => s.Beatmaps)
+				.FirstAsync(s => s.Id == id, ct);
+		}
 
-        var beatmapset = response.ToEntity();
-        db.BeatmapSets.Add(beatmapset);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            db.ChangeTracker.Clear();
-            beatmapset = await db.BeatmapSets
-                .Include(s => s.Beatmaps)
-                .FirstAsync(s => s.Id == id, ct);
-        }
-
-        return beatmapset;
-    }
+		return beatmapset;
+	}
 }
