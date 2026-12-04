@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204050336_improve lookup speed by another index to score";
+    public override string LastMigrationId => "20261204054656_add isranked to db";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -350,6 +350,9 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<bool>("HasReplay")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsRanked")
                     .HasColumnType("boolean");
 
                 b.Property<long?>("LegacyScore")

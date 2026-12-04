@@ -18,7 +18,7 @@ namespace Bang.Web.Services;
 
 public class ScoringCalculatorService(OsuFileCacheService osuFileCacheService)
 {
-	public async Task<(double? pp, long? legacyScore)> CalculateAsync(
+	public async Task<(double? pp, long? legacyScore, bool isRanked)> CalculateAsync(
 		int beatmapId,
 		Score score,
 		CancellationToken ct
@@ -27,7 +27,7 @@ public class ScoringCalculatorService(OsuFileCacheService osuFileCacheService)
 		string? osuFilePath = await osuFileCacheService.GetOsuFilePath(beatmapId, ct);
 
 		if (osuFilePath == null)
-			return (null, null);
+			return (null, null, false);
 
 		var workingBeatmap = new FlatWorkingBeatmap(osuFilePath, beatmapId);
 
@@ -55,13 +55,16 @@ public class ScoringCalculatorService(OsuFileCacheService osuFileCacheService)
 				score.MaximumStatisticsJson
 			) ?? new(),
 		};
+
+		bool isRanked = mods.All(m => m.Ranked);
+
 		double? pp = null;
 		if (scoreInfo.Passed)
 		{
 			PerformanceCalculator? calculator = ruleset.CreatePerformanceCalculator();
 
 			if (calculator == null)
-				return (null, scoreInfo.GetDisplayScore(ScoringMode.Classic));
+				return (null, scoreInfo.GetDisplayScore(ScoringMode.Classic), isRanked);
 
 			var attr = await calculator.CalculateAsync(
 				scoreInfo,
@@ -71,6 +74,6 @@ public class ScoringCalculatorService(OsuFileCacheService osuFileCacheService)
 			pp = attr.Total;
 		}
 
-		return (pp, scoreInfo.GetDisplayScore(ScoringMode.Classic));
+		return (pp, scoreInfo.GetDisplayScore(ScoringMode.Classic), isRanked);
 	}
 }

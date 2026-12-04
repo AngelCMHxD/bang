@@ -71,6 +71,7 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 		);
 	}
 
+	[Authorize]
 	[HttpPut("solo/scores/{tokenId:int}")]
 	public async Task<IActionResult> SubmitScore(int beatmapId, int tokenId, CancellationToken ct)
 	{
@@ -125,13 +126,20 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 			EndedAt = req.EndedAt,
 		};
 
-		var (pp, legacyScore) = await scoringCalculatorService.CalculateAsync(beatmapId, score, ct);
+		var (pp, legacyScore, isRanked) = await scoringCalculatorService.CalculateAsync(
+			beatmapId,
+			score,
+			ct
+		);
 
 		score.PP = pp;
 		score.LegacyScore = legacyScore;
+		score.IsRanked = isRanked;
 
 		db.Scores.Add(score);
 		await db.SaveChangesAsync(ct);
+
+		await UpdateUserStats(userId, score, ct);
 
 		var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
 		if (user == null)
@@ -164,6 +172,7 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 			.ToArray();
 	}
 
+	[Authorize]
 	[HttpGet("scores")]
 	public async Task<IActionResult> GetScores(
 		int beatmapId,
@@ -179,7 +188,9 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 		var query = db
 			.Scores.AsNoTracking()
 			.Include(s => s.User)
-			.Where(s => s.BeatmapId == beatmapId && s.RulesetId == rulesetId && s.Passed);
+			.Where(s =>
+				s.BeatmapId == beatmapId && s.RulesetId == rulesetId && s.Passed && s.IsRanked
+			);
 
 		if (type == "country")
 		{
@@ -238,5 +249,92 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 			),
 			"application/json"
 		);
+	}
+
+	private async Task UpdateUserStats(int userId, Score newScore, CancellationToken ct)
+	{
+		var stats = await db.UserStatistics.FirstOrDefaultAsync(
+			s => s.UserId == userId && s.RulesetId == newScore.RulesetId,
+			ct
+		);
+
+		if (stats == null)
+			return;
+
+		long classicScore = newScore.LegacyScore ?? newScore.TotalScore;
+
+		stats.PlayCount += 1;
+		stats.TotalScore += classicScore;
+
+		if (!newScore.Passed)
+		{
+			await db.SaveChangesAsync(ct);
+			return;
+		}
+
+		if (newScore.MaxCombo > stats.MaxCombo)
+			stats.MaxCombo = newScore.MaxCombo;
+
+		if (newScore.IsRanked)
+		{
+			long prevBestScore = await db
+				.Scores.Where(s =>
+					s.UserId == userId
+					&& s.RulesetId == newScore.RulesetId
+					&& s.Passed
+					&& s.IsRanked
+					&& s.BeatmapId == newScore.BeatmapId
+					&& s.Id != newScore.Id
+				)
+				.Select(s => s.LegacyScore ?? (long?)s.TotalScore)
+				.MaxAsync(ct)
+				?? 0;
+
+			if (classicScore > prevBestScore)
+				stats.RankedScore += classicScore - prevBestScore;
+		}
+
+		var passedScores = await db
+			.Scores.AsNoTracking()
+			.Where(s =>
+				s.UserId == userId
+				&& s.RulesetId == newScore.RulesetId
+				&& s.Passed
+				&& s.IsRanked
+				&& s.PP != null
+			)
+			.Select(s => new
+			{
+				s.BeatmapId,
+				PP = s.PP!.Value,
+				s.Accuracy,
+			})
+			.ToListAsync(ct);
+
+		var bestPerMap = passedScores
+			.GroupBy(s => s.BeatmapId)
+			.Select(g => g.OrderByDescending(x => x.PP).First())
+			.OrderByDescending(x => x.PP)
+			.ToList();
+
+		double weightedPp = 0;
+		double weightedAcc = 0;
+		double weightSum = 0;
+
+		for (int i = 0; i < Math.Min(bestPerMap.Count, 100); i++)
+		{
+			double weight = Math.Pow(0.95, i);
+			weightedPp += bestPerMap[i].PP * weight;
+			weightedAcc += bestPerMap[i].Accuracy * weight;
+			weightSum += weight;
+		}
+
+		double bonusPp = 416.6667 * (1.0 - Math.Pow(0.995, Math.Min(bestPerMap.Count, 1000)));
+		stats.PP = weightedPp + bonusPp;
+
+		if (weightSum > 0)
+			stats.Accuracy = (weightedAcc / weightSum) * 100.0;
+
+		await db.SaveChangesAsync(ct);
 	}
 }

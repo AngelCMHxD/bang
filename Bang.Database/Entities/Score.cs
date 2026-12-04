@@ -18,6 +18,8 @@ public class Score
 
 	public string ModsJson { get; set; } = "[]";
 	public string[] ModsAcronyms { get; set; } = [];
+	public bool IsRanked { get; set; }
+
 	public string StatisticsJson { get; set; } = "{}";
 	public string MaximumStatisticsJson { get; set; } = "{}";
 
