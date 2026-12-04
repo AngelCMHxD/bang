@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204041753_add legacyscore for future osu-stable support";
+    public override string LastMigrationId => "20261204050336_improve lookup speed by another index to score";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -352,8 +352,8 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("HasReplay")
                     .HasColumnType("boolean");
 
-                b.Property<double?>("LegacyScore")
-                    .HasColumnType("double precision");
+                b.Property<long?>("LegacyScore")
+                    .HasColumnType("bigint");
 
                 b.Property<int>("MaxCombo")
                     .HasColumnType("integer");
@@ -361,6 +361,10 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("MaximumStatisticsJson")
                     .IsRequired()
                     .HasColumnType("jsonb");
+
+                b.PrimitiveCollection<string[]>("ModsAcronyms")
+                    .IsRequired()
+                    .HasColumnType("text[]");
 
                 b.Property<string>("ModsJson")
                     .IsRequired()
@@ -395,7 +399,13 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                var index = b.HasIndex("ModsAcronyms");
+
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "gin");
+
                 b.HasIndex("UserId");
+
+                b.HasIndex("BeatmapId", "RulesetId", "ModsAcronyms");
 
                 b.HasIndex("BeatmapId", "RulesetId", "Passed", "TotalScore");
 

@@ -98,6 +98,9 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 
 		token.IsUsed = true;
 
+		string modsJson =
+			req.Mods.ValueKind == JsonValueKind.Undefined ? "[]" : req.Mods.GetRawText();
+
 		Score score = new Score
 		{
 			UserId = userId,
@@ -108,7 +111,8 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 			MaxCombo = req.MaxCombo,
 			Rank = req.Rank,
 			Passed = req.Passed,
-			ModsJson = req.Mods.ValueKind == JsonValueKind.Undefined ? "[]" : req.Mods.GetRawText(),
+			ModsAcronyms = ExtractModAcronyms(modsJson),
+			ModsJson = modsJson,
 			StatisticsJson =
 				req.Statistics.ValueKind == JsonValueKind.Undefined
 					? "{}"
@@ -155,7 +159,8 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 					: ""
 			)
 			.Where(a => a.Length > 0)
-			.OrderBy(a => a)
+			.Distinct()
+			.OrderBy(a => a, StringComparer.Ordinal)
 			.ToArray();
 	}
 
@@ -189,22 +194,21 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 			}
 		}
 
-		var rawScores = await query
-			.OrderByDescending(s => s.TotalScore)
-			.ThenBy(s => s.Id)
-			.ToListAsync(ct);
-
 		if (mods is { Length: > 0 })
 		{
 			var targetMods = mods.Select(m => m.ToUpperInvariant())
 				.Where(m => m != "NM")
-				.OrderBy(m => m)
+				.Distinct()
+				.OrderBy(m => m, StringComparer.Ordinal)
 				.ToArray();
 
-			rawScores = rawScores
-				.Where(s => ExtractModAcronyms(s.ModsJson).SequenceEqual(targetMods))
-				.ToList();
+			query = query.Where(s => s.ModsAcronyms == targetMods);
 		}
+
+		var rawScores = await query
+			.OrderByDescending(s => s.TotalScore)
+			.ThenBy(s => s.Id)
+			.ToListAsync(ct);
 
 		var onePerUser = rawScores
 			.GroupBy(s => s.UserId)

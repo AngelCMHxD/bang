@@ -88,6 +88,13 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
 				s.TotalScore,
 			});
 			entity.HasIndex(s => s.UserId);
+			entity.HasIndex(s => s.ModsAcronyms).HasMethod("gin");
+			entity.HasIndex(s => new
+			{
+				s.BeatmapId,
+				s.RulesetId,
+				s.ModsAcronyms,
+			});
 
 			entity
 				.HasOne(s => s.User)

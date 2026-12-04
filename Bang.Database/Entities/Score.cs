@@ -8,15 +8,16 @@ public class Score
 	public int RulesetId { get; set; }
 
 	public long TotalScore { get; set; }
+	public long? LegacyScore { get; set; }
 	public double Accuracy { get; set; }
 	public int MaxCombo { get; set; }
 	public string Rank { get; set; } = string.Empty;
 	public bool Passed { get; set; }
 	public double? PP { get; set; }
-	public double? LegacyScore { get; set; }
 	public bool HasReplay { get; set; }
 
 	public string ModsJson { get; set; } = "[]";
+	public string[] ModsAcronyms { get; set; } = [];
 	public string StatisticsJson { get; set; } = "{}";
 	public string MaximumStatisticsJson { get; set; } = "{}";
 
