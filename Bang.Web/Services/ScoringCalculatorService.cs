@@ -18,7 +18,7 @@ namespace Bang.Web.Services;
 
 public class ScoringCalculatorService(OsuFileCacheService osuFileCacheService)
 {
-	public async Task<(double? pp, double? legacyScore)> CalculateAsync(
+	public async Task<(double? pp, long? legacyScore)> CalculateAsync(
 		int beatmapId,
 		Score score,
 		CancellationToken ct
