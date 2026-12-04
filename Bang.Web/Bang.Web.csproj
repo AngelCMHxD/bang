@@ -25,5 +25,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\bang-client\osu.Game\osu.Game.csproj" />
+    <ProjectReference Include="..\bang-client\osu.Game.Rulesets.Osu\osu.Game.Rulesets.Osu.csproj" />
+    <ProjectReference Include="..\bang-client\osu.Game.Rulesets.Taiko\osu.Game.Rulesets.Taiko.csproj" />
+    <ProjectReference Include="..\bang-client\osu.Game.Rulesets.Catch\osu.Game.Rulesets.Catch.csproj" />
+    <ProjectReference Include="..\bang-client\osu.Game.Rulesets.Mania\osu.Game.Rulesets.Mania.csproj" />
   </ItemGroup>
 </Project>

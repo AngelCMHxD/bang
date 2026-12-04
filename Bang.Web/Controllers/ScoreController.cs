@@ -3,6 +3,7 @@ using System.Text.Json;
 using Bang.Database;
 using Bang.Database.Entities;
 using Bang.Web.Mapping.BanchoAPI;
+using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,8 @@ namespace Bang.Web.Controllers;
 
 [ApiController]
 [Route("api/v2/beatmaps/{beatmapId:int}")]
-public class ScoreController(BangDbContext db) : ControllerBase
+public class ScoreController(BangDbContext db, ScoringCalculatorService scoringCalculatorService)
+	: ControllerBase
 {
 	private int GetCurrentUserId()
 	{
@@ -118,6 +120,11 @@ public class ScoreController(BangDbContext db) : ControllerBase
 			StartedAt = req.StartedAt,
 			EndedAt = req.EndedAt,
 		};
+
+		var (pp, legacyScore) = await scoringCalculatorService.CalculateAsync(beatmapId, score, ct);
+
+		score.PP = pp;
+		score.LegacyScore = legacyScore;
 
 		db.Scores.Add(score);
 		await db.SaveChangesAsync(ct);

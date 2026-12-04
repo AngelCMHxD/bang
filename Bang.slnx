@@ -1,4 +1,12 @@
 <Solution>
   <Project Path="Bang.Database/Bang.Database.csproj" />
   <Project Path="Bang.Web/Bang.Web.csproj" />
+  <Folder Name="/Client/">
+    <Project Path="bang-client/osu.Game/osu.Game.csproj" />
+    <Project Path="bang-client/osu.Desktop/osu.Desktop.csproj" />
+    <Project Path="bang-client/osu.Game.Rulesets.Osu/osu.Game.Rulesets.Osu.csproj" />
+    <Project Path="bang-client/osu.Game.Rulesets.Taiko/osu.Game.Rulesets.Taiko.csproj" />
+    <Project Path="bang-client/osu.Game.Rulesets.Catch/osu.Game.Rulesets.Catch.csproj" />
+    <Project Path="bang-client/osu.Game.Rulesets.Mania/osu.Game.Rulesets.Mania.csproj" />
+  </Folder>
 </Solution>

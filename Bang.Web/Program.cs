@@ -1,6 +1,7 @@
 using Bang.Database;
 using Bang.Web.Auth;
 using Bang.Web.Hubs;
+using Bang.Web.Services;
 using MessagePack;
 using MessagePack.Resolvers;
 using Microsoft.AspNetCore.Authentication;
@@ -29,6 +30,8 @@ builder
 builder.Services.AddAuthorization();
 builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<OsuFileCacheService>();
+builder.Services.AddScoped<ScoringCalculatorService>();
 
 builder.Services.AddTransient<OsuApiAuthHandler>();
 builder
