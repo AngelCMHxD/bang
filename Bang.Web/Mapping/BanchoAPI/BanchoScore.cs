@@ -33,6 +33,10 @@ public class BanchoScore
 
 	[JsonPropertyName("pp")]
 	public double? PP { get; set; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public BanchoScoreWeight? Weight { get; set; }
+
 	public bool HasReplay { get; set; }
 	public string Type { get; set; } = "solo_score";
 	public bool Ranked { get; set; } = true;
@@ -101,6 +105,14 @@ public class BanchoScore
 				: BanchoBeatmapSet.FromEntity(score.Beatmap.Beatmapset, includeBeatmaps: false),
 		};
 	}
+}
+
+public class BanchoScoreWeight
+{
+	public double Percentage { get; set; }
+
+	[JsonPropertyName("pp")]
+	public double PP { get; set; }
 }
 
 public class BanchoScoreUser

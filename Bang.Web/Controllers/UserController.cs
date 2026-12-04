@@ -1,5 +1,4 @@
 using System.Net.WebSockets;
-using System.Security.Claims;
 using System.Text.Json;
 using Bang.Database;
 using Bang.Database.Entities;
@@ -9,7 +8,6 @@ using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using osu.Game.Users;
 
 namespace Bang.Web.Controllers;
 
@@ -17,96 +15,78 @@ namespace Bang.Web.Controllers;
 [Route("api/v2")]
 public class UsersController(BangDbContext db) : ControllerBase
 {
+	private ContentResult BanchoJsonResult<T>(T value) =>
+		Content(JsonSerializer.Serialize(value, BanchoJson.Options), "application/json");
+
 	private async Task<IActionResult> BuildUserResponse(
-		IQueryable<User> user,
+		IQueryable<User> query,
 		string? ruleset,
 		CancellationToken ct
 	)
 	{
-		var userEntity = await user.AsNoTracking()
-			.Include(u => u.Statistics)
-			.FirstOrDefaultAsync(ct);
+		var user = await query.AsNoTracking().Include(u => u.Statistics).FirstOrDefaultAsync(ct);
 
-		if (userEntity is null)
+		if (user is null)
 			return NotFound();
 
-		int rulesetId = ruleset switch
-		{
-			"taiko" => 1,
-			"fruits" => 2,
-			"mania" => 3,
-			_ => 0,
-		};
-		var stats = userEntity.Statistics.FirstOrDefault(s => s.RulesetId == rulesetId);
+		int rulesetId = BanchoUser.ParseRulesetId(ruleset);
+		var stats = user.Statistics.FirstOrDefault(s => s.RulesetId == rulesetId);
 
-		if (stats is not { PP: > 0 })
-			return Ok(BanchoUser.FromEntity(userEntity, rulesetId, null, null));
-
-		int? globalRank =
-			await db.UserStatistics.CountAsync(s => s.RulesetId == rulesetId && s.PP > stats.PP, ct)
-			+ 1;
-
+		int? globalRank = null;
 		int? countryRank = null;
-		if (!string.IsNullOrEmpty(userEntity.CountryCode))
+
+		if (stats is { PP: > 0 })
 		{
-			countryRank =
-				await db.UserStatistics.CountAsync(
-					s =>
-						s.RulesetId == rulesetId
-						&& s.PP > stats.PP
-						&& s.User.CountryCode == userEntity.CountryCode,
-					ct
-				) + 1;
+			var higherRanked = db.UserStatistics.Where(s =>
+				s.RulesetId == rulesetId && !s.User.IsBot && s.PP > stats.PP
+			);
+
+			globalRank = await higherRanked.CountAsync(ct) + 1;
+
+			if (!string.IsNullOrWhiteSpace(user.CountryCode))
+			{
+				countryRank =
+					await higherRanked.CountAsync(s => s.User.CountryCode == user.CountryCode, ct)
+					+ 1;
+			}
 		}
 
-		var apiUser = BanchoUser.FromEntity(userEntity, rulesetId, globalRank, countryRank);
-		return Content(JsonSerializer.Serialize(apiUser, BanchoJson.Options), "application/json");
+		return BanchoJsonResult(BanchoUser.FromEntity(user, rulesetId, globalRank, countryRank));
 	}
 
 	[Authorize]
 	[HttpGet("me/{ruleset?}")]
-	public async Task<IActionResult> GetMe(string? ruleset, CancellationToken ct)
+	public Task<IActionResult> GetMe(string? ruleset, CancellationToken ct)
 	{
 		int userId = User.GetUserId();
-
-		var user = db.Users.Where(u => u.Id == userId);
-		return await BuildUserResponse(user, ruleset, ct);
+		return BuildUserResponse(db.Users.Where(u => u.Id == userId), ruleset, ct);
 	}
 
 	[HttpGet("users/{user}/{ruleset?}")]
-	public async Task<IActionResult> GetUser(
+	public Task<IActionResult> GetUser(
 		string user,
 		string? ruleset,
 		[FromQuery] string? key,
 		CancellationToken ct
 	)
 	{
-		if (key != "username" && int.TryParse(user, out int userId))
-		{
-			var query = db.Users.Where(u => u.Id == userId);
-			return await BuildUserResponse(query, ruleset, ct);
-		}
+		var query =
+			key != "username" && int.TryParse(user, out int userId)
+				? db.Users.Where(u => u.Id == userId)
+				: db.Users.Where(u => EF.Functions.ILike(u.Username, user));
 
-		var usernameQuery = db.Users.Where(u => u.Username.ToLower() == user.ToLower());
-		return await BuildUserResponse(usernameQuery, ruleset, ct);
+		return BuildUserResponse(query, ruleset, ct);
 	}
 
 	[HttpGet("friends")]
-	public async Task<IActionResult> GetFriends(CancellationToken ct)
-	{
-		return Ok(Array.Empty<object>());
-	}
+	public IActionResult GetFriends() => Ok(Array.Empty<object>());
 
 	[HttpGet("blocks")]
-	public async Task<IActionResult> GetBlocks(CancellationToken ct)
-	{
-		return Ok(Array.Empty<object>());
-	}
+	public IActionResult GetBlocks() => Ok(Array.Empty<object>());
 
 	[HttpGet("notifications")]
-	public async Task<IActionResult> GetNotifications(CancellationToken ct)
-	{
-		return Ok(
+	public IActionResult GetNotifications() =>
+		Ok(
 			new
 			{
 				has_more = false,
@@ -115,15 +95,10 @@ public class UsersController(BangDbContext db) : ControllerBase
 				notification_endpoint = $"ws://{HttpContext.Request.Host}/api/v2/notifications/websocket",
 			}
 		);
-	}
 
 	[HttpGet("seasonal-backgrounds")]
-	public async Task<IActionResult> GetSeasonalBackgrounds(CancellationToken ct)
-	{
-		return Ok(
-			new { ends_at = DateTimeOffset.Now.AddDays(7), backgrounds = Array.Empty<object>() }
-		);
-	}
+	public IActionResult GetSeasonalBackgrounds() =>
+		Ok(new { ends_at = DateTimeOffset.UtcNow.AddDays(7), backgrounds = Array.Empty<object>() });
 
 	[HttpGet("notifications/websocket")]
 	public async Task<IActionResult> GetNotificationWebsocket(CancellationToken ct)
@@ -136,17 +111,19 @@ public class UsersController(BangDbContext db) : ControllerBase
 
 		while (webSocket.State == WebSocketState.Open)
 		{
-			var result = await webSocket.ReceiveAsync(buffer, HttpContext.RequestAborted);
+			var result = await webSocket.ReceiveAsync(buffer, ct);
 			if (result.MessageType == WebSocketMessageType.Close)
-				await webSocket.CloseAsync(
-					WebSocketCloseStatus.NormalClosure,
-					"Closing",
-					HttpContext.RequestAborted
-				);
+				await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closing", ct);
 		}
 
 		return Empty;
 	}
+
+	[HttpGet("users/{userId:int}/recent_activity")]
+	public IActionResult GetRecentActivity(int userId) => Ok(Array.Empty<object>());
+
+	[HttpGet("users/{userId:int}/beatmapsets/{type}")]
+	public IActionResult GetUserBeatmapsets(int userId, string type) => Ok(Array.Empty<object>());
 
 	[HttpGet("users/{userId:int}/scores/{type}")]
 	public async Task<IActionResult> GetUserScores(
@@ -163,7 +140,7 @@ public class UsersController(BangDbContext db) : ControllerBase
 		offset = Math.Max(offset, 0);
 		int rulesetId = BanchoUser.ParseRulesetId(mode);
 		bool withFails =
-			includeFails == "1"
+			includeFails is "1"
 			|| string.Equals(includeFails, "true", StringComparison.OrdinalIgnoreCase);
 
 		List<Score> scores = type.ToLowerInvariant() switch
@@ -174,9 +151,7 @@ public class UsersController(BangDbContext db) : ControllerBase
 			_ => [],
 		};
 
-		var payload = scores.Select(BanchoScore.FromEntity).ToList();
-
-		return Content(JsonSerializer.Serialize(payload, BanchoJson.Options), "application/json");
+		return BanchoJsonResult(scores.Select(BanchoScore.FromEntity).ToList());
 	}
 
 	private IQueryable<Score> ScoreDetails() =>
@@ -194,29 +169,30 @@ public class UsersController(BangDbContext db) : ControllerBase
 		CancellationToken ct
 	)
 	{
-		var bestIds = db
-			.Scores.Where(s =>
-				s.UserId == userId
-				&& s.RulesetId == rulesetId
-				&& s.Passed
-				&& s.IsRanked
-				&& s.PP != null
-			)
-			.GroupBy(s => s.BeatmapId)
-			.Select(g =>
-				g.OrderByDescending(s => s.PP)
+		var eligible = db.Scores.Where(s =>
+			s.UserId == userId && s.RulesetId == rulesetId && s.Passed && s.PP > 0
+		);
+
+		var bestIds = eligible
+			.Select(s => s.BeatmapId)
+			.Distinct()
+			.Select(beatmapId =>
+				eligible
+					.Where(s => s.BeatmapId == beatmapId)
+					.OrderByDescending(s => s.PP)
 					.ThenByDescending(s => s.TotalScore)
-					.Select(s => new { s.Id, PP = s.PP!.Value })
+					.ThenBy(s => s.Id)
+					.Select(s => s.Id)
 					.First()
-			)
-			.OrderByDescending(x => x.PP)
-			.Skip(offset)
-			.Take(limit)
-			.Select(x => x.Id);
+			);
 
 		return ScoreDetails()
 			.Where(s => bestIds.Contains(s.Id))
 			.OrderByDescending(s => s.PP)
+			.ThenByDescending(s => s.TotalScore)
+			.ThenBy(s => s.Id)
+			.Skip(offset)
+			.Take(limit)
 			.ToListAsync(ct);
 	}
 
@@ -250,23 +226,25 @@ public class UsersController(BangDbContext db) : ControllerBase
 		CancellationToken ct
 	)
 	{
-		return ScoreDetails()
-			.Where(s =>
-				s.UserId == userId
-				&& s.RulesetId == rulesetId
-				&& s.Passed
-				&& s.IsRanked
-				&& !db.Scores.Any(other =>
-					other.BeatmapId == s.BeatmapId
-					&& other.RulesetId == rulesetId
-					&& other.Passed
-					&& other.IsRanked
-					&& (
-						other.TotalScore > s.TotalScore
-						|| (other.TotalScore == s.TotalScore && other.Id < s.Id)
-					)
-				)
+		var passedInMode = db.Scores.Where(s => s.RulesetId == rulesetId && s.Passed);
+
+		var firstPlaceIds = passedInMode
+			.Where(s => s.UserId == userId)
+			.Select(s => s.BeatmapId)
+			.Distinct()
+			.Select(beatmapId =>
+				passedInMode
+					.Where(s => s.BeatmapId == beatmapId)
+					.OrderByDescending(s => s.TotalScore)
+					.ThenBy(s => s.Id)
+					.Select(s => new { s.Id, s.UserId })
+					.First()
 			)
+			.Where(top => top.UserId == userId)
+			.Select(top => top.Id);
+
+		return ScoreDetails()
+			.Where(s => firstPlaceIds.Contains(s.Id))
 			.OrderByDescending(s => s.EndedAt)
 			.ThenByDescending(s => s.Id)
 			.Skip(offset)
