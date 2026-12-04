@@ -7,7 +7,10 @@
           <value>
             <SchemaInfo>
               <option name="name" value="appsettings.json" />
-              <option name="relativePathToSchema" value="https://www.schemastore.org/appsettings.json" />
+              <option
+                name="relativePathToSchema"
+                value="https://www.schemastore.org/appsettings.json"
+              />
               <option name="applicationDefined" value="true" />
               <option name="patterns">
                 <list>
