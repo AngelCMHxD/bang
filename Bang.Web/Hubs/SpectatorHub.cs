@@ -6,10 +6,13 @@ using osu.Game.Online.Spectator;
 namespace Bang.Web.Hubs;
 
 [Authorize]
-public class SpectatorHub(ReplayBufferService replayBufferService)
-	: Hub<ISpectatorClient>,
-		ISpectatorServer
+public class SpectatorHub(
+	ReplayBufferService replayBufferService,
+	SpectatorStateService spectatorStateService
+) : Hub<ISpectatorClient>, ISpectatorServer
 {
+	private int CurrentUserId => int.Parse(Context.UserIdentifier!);
+
 	public Task BeginPlaySession(long? scoreToken, SpectatorState state)
 	{
 		throw new NotImplementedException();
@@ -25,37 +28,54 @@ public class SpectatorHub(ReplayBufferService replayBufferService)
 		throw new NotImplementedException();
 	}
 
-	public Task BeginPlaySessionV2(long? scoreToken, SpectatorState state)
+	public async Task BeginPlaySessionV2(long? scoreToken, SpectatorState state)
 	{
 		if (scoreToken is { } token)
+		{
 			replayBufferService.StartSession(token);
+		}
 
-		return Task.CompletedTask;
+		spectatorStateService.UpdateSpectatorState(CurrentUserId, state);
+		await Clients.Groups($"spectate:{CurrentUserId}").UserBeganPlaying(CurrentUserId, state);
 	}
 
-	public Task SendFrameDataV2(long? scoreToken, FrameDataBundle data)
+	public async Task SendFrameDataV2(long? scoreToken, FrameDataBundle data)
 	{
 		if (scoreToken is { } token)
+		{
 			replayBufferService.AddFrames(token, data.Frames);
+		}
 
-		return Task.CompletedTask;
+		await Clients.Groups($"spectate:{CurrentUserId}").UserSentFrames(CurrentUserId, data);
 	}
 
-	public Task EndPlaySessionV2(long? scoreToken, SpectatedUserState finalState)
+	public async Task EndPlaySessionV2(long? scoreToken, SpectatedUserState finalState)
 	{
+		var state = spectatorStateService.GetSpectatorState(CurrentUserId);
+		if (state is not null)
+		{
+			state.State = finalState;
+			spectatorStateService.UpdateSpectatorState(CurrentUserId, state);
+			await Clients
+				.Groups($"spectate:{CurrentUserId}")
+				.UserFinishedPlaying(CurrentUserId, state);
+		}
+
 		if (scoreToken is { } token && finalState != SpectatedUserState.Passed)
 			replayBufferService.EndSession(token);
-
-		return Task.CompletedTask;
 	}
 
-	public Task StartWatchingUser(int userId)
+	public async Task StartWatchingUser(int userId)
 	{
-		throw new NotImplementedException();
+		await Groups.AddToGroupAsync(Context.ConnectionId, $"spectate:{userId}");
+
+		var state = spectatorStateService.GetSpectatorState(userId);
+		if (state is { State: SpectatedUserState.Playing })
+			await Clients.Caller.UserBeganPlaying(userId, state);
 	}
 
-	public Task EndWatchingUser(int userId)
+	public async Task EndWatchingUser(int userId)
 	{
-		throw new NotImplementedException();
+		await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"spectate:{userId}");
 	}
 }
