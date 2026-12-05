@@ -5,7 +5,8 @@ namespace Bang.Web.Services;
 public class OsuFileCacheService(HttpClient httpClient)
 {
 	private readonly string _cacheDirectory = Path.Combine(
-		AppContext.BaseDirectory,
+		Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+		"BangServer",
 		"Cache",
 		"Beatmaps"
 	);
