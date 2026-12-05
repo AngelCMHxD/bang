@@ -1,3 +1,4 @@
+using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using osu.Game.Online.Spectator;
@@ -5,7 +6,9 @@ using osu.Game.Online.Spectator;
 namespace Bang.Web.Hubs;
 
 [Authorize]
-public class SpectatorHub : Hub<ISpectatorClient>, ISpectatorServer
+public class SpectatorHub(ReplayBufferService replayBufferService)
+	: Hub<ISpectatorClient>,
+		ISpectatorServer
 {
 	public Task BeginPlaySession(long? scoreToken, SpectatorState state)
 	{
@@ -24,17 +27,26 @@ public class SpectatorHub : Hub<ISpectatorClient>, ISpectatorServer
 
 	public Task BeginPlaySessionV2(long? scoreToken, SpectatorState state)
 	{
-		throw new NotImplementedException();
+		if (scoreToken is { } token)
+			replayBufferService.StartSession(token);
+
+		return Task.CompletedTask;
 	}
 
 	public Task SendFrameDataV2(long? scoreToken, FrameDataBundle data)
 	{
-		throw new NotImplementedException();
+		if (scoreToken is { } token)
+			replayBufferService.AddFrames(token, data.Frames);
+
+		return Task.CompletedTask;
 	}
 
 	public Task EndPlaySessionV2(long? scoreToken, SpectatedUserState finalState)
 	{
-		throw new NotImplementedException();
+		if (scoreToken is { } token && finalState != SpectatedUserState.Passed)
+			replayBufferService.EndSession(token);
+
+		return Task.CompletedTask;
 	}
 
 	public Task StartWatchingUser(int userId)
