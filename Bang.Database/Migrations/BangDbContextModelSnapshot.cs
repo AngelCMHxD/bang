@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204062553_remove global and country ranks from user stats";
+    public override string LastMigrationId => "20261205045927_add relationship table";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -332,6 +332,27 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("OAuthTokens");
             });
 
+        modelBuilder.Entity("Bang.Database.Entities.Relationship", b =>
+            {
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("TargetId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Type")
+                    .HasColumnType("integer");
+
+                b.HasKey("UserId", "TargetId");
+
+                b.HasIndex("TargetId");
+
+                b.ToTable("Relationships");
+            });
+
         modelBuilder.Entity("Bang.Database.Entities.Score", b =>
             {
                 var id = b.Property<long>("Id")
@@ -577,6 +598,25 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.Relationship", b =>
+            {
+                b.HasOne("Bang.Database.Entities.User", "Target")
+                    .WithMany()
+                    .HasForeignKey("TargetId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Bang.Database.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Target");
 
                 b.Navigation("User");
             });

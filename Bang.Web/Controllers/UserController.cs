@@ -78,12 +78,6 @@ public class UsersController(BangDbContext db) : ControllerBase
 		return BuildUserResponse(query, ruleset, ct);
 	}
 
-	[HttpGet("friends")]
-	public IActionResult GetFriends() => Ok(Array.Empty<object>());
-
-	[HttpGet("blocks")]
-	public IActionResult GetBlocks() => Ok(Array.Empty<object>());
-
 	[HttpGet("notifications")]
 	public IActionResult GetNotifications() =>
 		Ok(

@@ -12,6 +12,7 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
 	public DbSet<Beatmap> Beatmaps => Set<Beatmap>();
 	public DbSet<Score> Scores => Set<Score>();
 	public DbSet<ScoreToken> ScoreTokens => Set<ScoreToken>();
+	public DbSet<Relationship> Relationships => Set<Relationship>();
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -124,6 +125,23 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
 				.HasOne(t => t.Beatmap)
 				.WithMany()
 				.HasForeignKey(t => t.BeatmapId)
+				.OnDelete(DeleteBehavior.Cascade);
+		});
+
+		modelBuilder.Entity<Relationship>(entity =>
+		{
+			entity.HasKey(r => new { r.UserId, r.TargetId });
+
+			entity
+				.HasOne(r => r.User)
+				.WithMany()
+				.HasForeignKey(r => r.UserId)
+				.OnDelete(DeleteBehavior.Cascade);
+
+			entity
+				.HasOne(r => r.Target)
+				.WithMany()
+				.HasForeignKey(r => r.TargetId)
 				.OnDelete(DeleteBehavior.Cascade);
 		});
 	}
