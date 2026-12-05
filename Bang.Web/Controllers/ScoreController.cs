@@ -205,6 +205,19 @@ public class ScoreController(BangDbContext db, ScoringCalculatorService scoringC
 			}
 		}
 
+		if (type == "friend")
+		{
+			var friendIds = await db
+				.Relationships.AsNoTracking()
+				.Where(r => r.UserId == userId && r.Type == RelationshipType.Friend)
+				.Select(r => r.TargetId)
+				.ToListAsync(ct);
+
+			friendIds.Add(userId);
+
+			query = query.Where(s => friendIds.Contains(s.UserId));
+		}
+
 		if (mods is { Length: > 0 })
 		{
 			var targetMods = mods.Select(m => m.ToUpperInvariant())
