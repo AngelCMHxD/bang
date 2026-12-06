@@ -11,6 +11,7 @@ public class BanchoUser
 	public string AvatarUrl { get; set; } = string.Empty;
 	public string CoverUrl { get; set; } = string.Empty;
 	public bool IsActive { get; set; } = true;
+	public DateTimeOffset? LastVisit { get; set; } = DateTimeOffset.UtcNow;
 	public bool IsBot { get; set; }
 	public bool IsDeleted { get; set; }
 	public bool IsOnline { get; set; } = true;
