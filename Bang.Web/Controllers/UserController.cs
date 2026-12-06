@@ -3,7 +3,6 @@ using System.Text.Json;
 using Bang.Database;
 using Bang.Database.Entities;
 using Bang.Web.Auth;
-using Bang.Web.Mapping;
 using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

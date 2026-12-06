@@ -4,7 +4,6 @@ using Bang.Database.Entities;
 using Bang.Web.Auth;
 using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 

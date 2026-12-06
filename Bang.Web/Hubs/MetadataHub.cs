@@ -1,5 +1,3 @@
-using System.Security.Claims;
-using Bang.Database;
 using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -9,7 +7,7 @@ using osu.Game.Users;
 namespace Bang.Web.Hubs;
 
 [Authorize]
-public class MetadataHub(BangDbContext db, PlayerStatusService playerStatusService)
+public class MetadataHub(PlayerStatusService playerStatusService)
 	: Hub<IMetadataClient>,
 		IMetadataServer
 {

@@ -1,11 +1,5 @@
-using System.Net.WebSockets;
-using System.Security.Claims;
 using Bang.Database;
-using Bang.Web.Auth;
-using Bang.Web.Mapping;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Bang.Web.Controllers;
 
