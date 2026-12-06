@@ -15,7 +15,7 @@ public class OsuFileCacheService(HttpClient httpClient)
 	public async Task<string?> GetOsuFilePath(int beatmapId, CancellationToken ct)
 	{
 		Directory.CreateDirectory(_cacheDirectory);
-		var filePath = Path.Combine(_cacheDirectory, $"{beatmapId}.osz");
+		var filePath = Path.Combine(_cacheDirectory, $"{beatmapId}.osu");
 
 		if (File.Exists(filePath))
 			return filePath;
