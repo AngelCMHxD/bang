@@ -1,25 +1,29 @@
 using System.Collections.Concurrent;
-using osu.Game.Online.Spectator;
-using osu.Game.Rulesets.Replays;
+using osu.Game.Users;
 
 namespace Bang.Web.Services;
 
-public class SpectatorStateService
+public class PlayerStatusService
 {
-	private readonly ConcurrentDictionary<int, SpectatorState> _spectatorStates = new();
+	private readonly ConcurrentDictionary<int, UserPresence> _userPresences = new();
 
-	public SpectatorState? GetSpectatorState(int userId)
+	public UserPresence? GetUserPresence(int userId)
 	{
-		return _spectatorStates.GetValueOrDefault(userId);
+		return _userPresences.TryGetValue(userId, out var presence) ? presence : null;
 	}
 
-	public void UpdateSpectatorState(int userId, SpectatorState newState)
+	public void UpdateUserPresence(int userId, UserPresence newPresence)
 	{
-		_spectatorStates.AddOrUpdate(userId, newState, (_, _) => newState);
+		_userPresences[userId] = newPresence;
 	}
 
-	public void RemoveSpectatorState(int userId)
+	public void RemoveUserPresence(int userId)
 	{
-		_spectatorStates.TryRemove(userId, out _);
+		_userPresences.TryRemove(userId, out _);
+	}
+
+	public IEnumerable<KeyValuePair<int, UserPresence>> GetAllUserPresences()
+	{
+		return _userPresences.ToList();
 	}
 }

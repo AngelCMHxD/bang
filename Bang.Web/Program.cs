@@ -35,6 +35,7 @@ builder.Services.AddHttpClient<OsuFileCacheService>();
 builder.Services.AddScoped<ScoringCalculatorService>();
 builder.Services.AddSingleton<ReplayBufferService>();
 builder.Services.AddSingleton<SpectatorStateService>();
+builder.Services.AddScoped<PlayerStatusService>();
 
 builder.Services.AddTransient<OsuApiAuthHandler>();
 builder
