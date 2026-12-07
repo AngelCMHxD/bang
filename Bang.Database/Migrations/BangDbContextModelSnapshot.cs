@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205045927_add relationship table";
+    public override string LastMigrationId => "20261207040747_add channels";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -283,6 +283,93 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("BeatmapSets");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.ChatChannel", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text");
+
+                b.Property<string>("Icon")
+                    .HasColumnType("text");
+
+                b.Property<int?>("MessageLengthLimit")
+                    .HasColumnType("integer");
+
+                b.Property<bool>("Moderated")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("Type")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.ToTable("ChatChannels");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.ChatChannelUser", b =>
+            {
+                b.Property<int>("ChannelId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.Property<long?>("LastReadId")
+                    .HasColumnType("bigint");
+
+                b.HasKey("ChannelId", "UserId");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("ChatChannelUsers");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.ChatMessage", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("ChatChannelId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("SenderId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("Timestamp")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChatChannelId");
+
+                b.HasIndex("SenderId");
+
+                b.ToTable("ChatMessages");
             });
 
         modelBuilder.Entity("Bang.Database.Entities.OAuthToken", b =>
@@ -589,6 +676,36 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Beatmapset");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.ChatChannelUser", b =>
+            {
+                b.HasOne("Bang.Database.Entities.ChatChannel", "Channel")
+                    .WithMany()
+                    .HasForeignKey("ChannelId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Bang.Database.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Channel");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.ChatMessage", b =>
+            {
+                b.HasOne("Bang.Database.Entities.User", "Sender")
+                    .WithMany()
+                    .HasForeignKey("SenderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Sender");
             });
 
         modelBuilder.Entity("Bang.Database.Entities.OAuthToken", b =>

@@ -8,6 +8,12 @@ public static class DbSeeder
 {
 	public static async Task SeedAsync(BangDbContext db)
 	{
+		if (!(await db.ChatChannels.AnyAsync()))
+		{
+			db.ChatChannels.Add(new ChatChannel { Name = "#osu", Type = ChatChannelType.Public });
+			await db.SaveChangesAsync();
+		}
+
 		if (await db.Users.AnyAsync())
 			return;
 

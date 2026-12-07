@@ -13,6 +13,9 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
 	public DbSet<Score> Scores => Set<Score>();
 	public DbSet<ScoreToken> ScoreTokens => Set<ScoreToken>();
 	public DbSet<Relationship> Relationships => Set<Relationship>();
+	public DbSet<ChatChannel> ChatChannels => Set<ChatChannel>();
+	public DbSet<ChatChannelUser> ChatChannelUsers => Set<ChatChannelUser>();
+	public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -143,6 +146,23 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
 				.WithMany()
 				.HasForeignKey(r => r.TargetId)
 				.OnDelete(DeleteBehavior.Cascade);
+		});
+
+		modelBuilder.Entity<ChatChannel>(entity =>
+		{
+			entity.HasKey(c => c.Id);
+		});
+
+		modelBuilder.Entity<ChatChannelUser>(entity =>
+		{
+			entity.HasKey(c => new { c.ChannelId, c.UserId });
+		});
+
+		modelBuilder.Entity<ChatMessage>(entity =>
+		{
+			entity.HasKey(c => c.Id);
+			entity.HasIndex(c => c.ChatChannelId);
+			entity.HasIndex(c => c.SenderId);
 		});
 	}
 }
