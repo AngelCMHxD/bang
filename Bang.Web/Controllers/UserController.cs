@@ -96,7 +96,7 @@ public class UsersController(
 				has_more = false,
 				notifications = Array.Empty<object>(),
 				unread_count = 0,
-				notification_endpoint = $"ws://{HttpContext.Request.Host}/api/v2/notifications/websocket",
+				notification_endpoint = $"{(HttpContext.Request.IsHttps ? "wss" : "ws")}://{HttpContext.Request.Host}/api/v2/notifications/websocket",
 			}
 		);
 
