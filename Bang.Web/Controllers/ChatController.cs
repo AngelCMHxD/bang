@@ -10,25 +10,6 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace Bang.Web.Controllers;
 
-public class PostChatMessageBody
-{
-	public string Message { get; set; } = string.Empty;
-
-	[JsonProperty("is_action")]
-	public bool IsAction { get; set; } = false;
-}
-
-public class CreatePMBody
-{
-	[JsonProperty("target_id")]
-	public int TargetId { get; set; }
-	public string? Message { get; set; }
-
-	[JsonProperty("is_action")]
-	public bool IsAction { get; set; } = false;
-	public string? Uuid { get; set; }
-}
-
 [ApiController]
 [Route("api/v2/chat")]
 public class ChatController(BangDbContext db) : ControllerBase
@@ -142,7 +123,8 @@ public class ChatController(BangDbContext db) : ControllerBase
 	[HttpPost("channels/{channelId:int}/messages")]
 	public async Task<IActionResult> PostChatMessage(
 		int channelId,
-		[FromBody] PostChatMessageBody message,
+		[FromForm(Name = "message")] string? message,
+		[FromForm(Name = "is_action")] bool isAction,
 		CancellationToken ct
 	)
 	{
@@ -157,8 +139,8 @@ public class ChatController(BangDbContext db) : ControllerBase
 		{
 			ChatChannelId = channelId,
 			SenderId = GetCurrentUserId(),
-			Type = message.IsAction ? "action" : "plain",
-			Content = message.Message,
+			Type = isAction ? "action" : "plain",
+			Content = message ?? string.Empty,
 		};
 
 		await db.ChatMessages.AddAsync(newMessage, ct);
@@ -195,17 +177,22 @@ public class ChatController(BangDbContext db) : ControllerBase
 
 	[Authorize]
 	[HttpPost("new")]
-	public async Task<IActionResult> CreatePM([FromBody] CreatePMBody body, CancellationToken ct)
+	public async Task<IActionResult> CreatePM(
+		[FromForm(Name = "target_id")] int targetId,
+		[FromForm(Name = "message")] string? message,
+		[FromForm(Name = "is_action")] bool isAction,
+		[FromForm(Name = "uuid")] string? uuid,
+		CancellationToken ct
+	)
 	{
 		var targetUser = await db
 			.Users.AsNoTracking()
-			.FirstOrDefaultAsync(u => u.Id == body.TargetId, ct);
+			.FirstOrDefaultAsync(u => u.Id == targetId, ct);
 
 		if (targetUser == null)
 			return BadRequest(new { error = "invalid_request", message = "Target user not found" });
 
 		var currentUserId = GetCurrentUserId();
-		var targetId = targetUser.Id;
 		var max = Math.Max(currentUserId, targetId);
 		var min = Math.Min(currentUserId, targetId);
 
@@ -255,8 +242,8 @@ public class ChatController(BangDbContext db) : ControllerBase
 			{
 				ChatChannelId = channel.Id,
 				SenderId = currentUserId,
-				Type = body.IsAction ? "action" : "plain",
-				Content = body.Message ?? string.Empty,
+				Type = isAction ? "action" : "plain",
+				Content = message ?? string.Empty,
 			},
 			ct
 		);
@@ -271,7 +258,7 @@ public class ChatController(BangDbContext db) : ControllerBase
 				Message = BanchoChatMessage.FromEntity(
 					newMessage.Entity,
 					includeSender: true,
-					uuid: body.Uuid
+					uuid: uuid
 				),
 			}
 		);
