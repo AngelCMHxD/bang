@@ -151,10 +151,7 @@ public class ChatController(
 		if (until.HasValue)
 			query = query.Where(m => m.Id < until.Value);
 
-		var rawMessages = await query
-			.OrderByDescending(m => m.Id)
-			.Take(limit)
-			.ToArrayAsync(ct);
+		var rawMessages = await query.OrderByDescending(m => m.Id).Take(limit).ToArrayAsync(ct);
 
 		var messages = rawMessages
 			.OrderBy(m => m.Id)
