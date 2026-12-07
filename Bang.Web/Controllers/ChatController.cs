@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Bang.Database;
 using Bang.Database.Entities;
 using Bang.Web.Mapping.BanchoAPI;
+using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,10 @@ namespace Bang.Web.Controllers;
 
 [ApiController]
 [Route("api/v2/chat")]
-public class ChatController(BangDbContext db) : ControllerBase
+public class ChatController(
+	BangDbContext db,
+	NotificationWebSocketService notificationWebSocketService
+) : ControllerBase
 {
 	private int GetCurrentUserId()
 	{
@@ -158,8 +162,43 @@ public class ChatController(BangDbContext db) : ControllerBase
 
 		newMessage.Sender = currentUser;
 
+		var banchoMessage = BanchoChatMessage.FromEntity(
+			newMessage,
+			includeSender: true,
+			uuid: uuid
+		);
+
+		var channelMembers = await db
+			.ChatChannelUsers.AsNoTracking()
+			.Where(cu => cu.ChannelId == channelId)
+			.Select(cu => cu.UserId)
+			.ToArrayAsync(ct);
+
+		await notificationWebSocketService.SendEventAsync(
+			channelMembers,
+			"chat.message.new",
+			new
+			{
+				Messages = new[] { banchoMessage },
+				Users = new[] { BanchoUser.FromEntity(currentUser) },
+			}
+		);
+
+		return BanchoJsonResult(banchoMessage);
+	}
+
+	[HttpGet("channels/{channelId:int}")]
+	public async Task<IActionResult> GetChatChannel(int channelId, CancellationToken ct)
+	{
+		var channel = await db
+			.ChatChannels.AsNoTracking()
+			.FirstOrDefaultAsync(c => c.Id == channelId, ct);
+
+		if (channel == null)
+			return NotFound();
+
 		return BanchoJsonResult(
-			BanchoChatMessage.FromEntity(newMessage, includeSender: true, uuid: uuid)
+			new { Channel = BanchoChatChannel.FromEntity(channel), Users = Array.Empty<object>() }
 		);
 	}
 

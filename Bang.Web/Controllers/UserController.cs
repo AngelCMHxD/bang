@@ -1,9 +1,11 @@
 using System.Net.WebSockets;
+using System.Security.Claims;
 using System.Text.Json;
 using Bang.Database;
 using Bang.Database.Entities;
 using Bang.Web.Auth;
 using Bang.Web.Mapping.BanchoAPI;
+using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,8 +14,17 @@ namespace Bang.Web.Controllers;
 
 [ApiController]
 [Route("api/v2")]
-public class UsersController(BangDbContext db) : ControllerBase
+public class UsersController(
+	BangDbContext db,
+	NotificationWebSocketService notificationWebSocketService
+) : ControllerBase
 {
+	private int GetCurrentUserId()
+	{
+		var id = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub")!;
+		return int.Parse(id);
+	}
+
 	private ContentResult BanchoJsonResult<T>(T value) =>
 		Content(JsonSerializer.Serialize(value, BanchoJson.Options), "application/json");
 
@@ -93,6 +104,7 @@ public class UsersController(BangDbContext db) : ControllerBase
 	public IActionResult GetSeasonalBackgrounds() =>
 		Ok(new { ends_at = DateTimeOffset.UtcNow.AddDays(7), backgrounds = Array.Empty<object>() });
 
+	[Authorize]
 	[HttpGet("notifications/websocket")]
 	public async Task<IActionResult> GetNotificationWebsocket(CancellationToken ct)
 	{
@@ -102,6 +114,7 @@ public class UsersController(BangDbContext db) : ControllerBase
 		using var webSocket = await HttpContext.WebSockets.AcceptWebSocketAsync();
 		var buffer = new byte[1024];
 
+		notificationWebSocketService.RegisterConnection(GetCurrentUserId(), webSocket);
 		while (webSocket.State == WebSocketState.Open)
 		{
 			var result = await webSocket.ReceiveAsync(buffer, ct);
@@ -109,6 +122,7 @@ public class UsersController(BangDbContext db) : ControllerBase
 				await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closing", ct);
 		}
 
+		notificationWebSocketService.RemoveConnection(GetCurrentUserId());
 		return Empty;
 	}
 
