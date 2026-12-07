@@ -7,7 +7,9 @@ using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Newtonsoft.Json;
 using osu.Game.Beatmaps;
+using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Replays;
 using osu.Game.Rulesets;
@@ -15,9 +17,11 @@ using osu.Game.Rulesets.Catch;
 using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Osu;
 using osu.Game.Rulesets.Replays;
+using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.Taiko;
 using osu.Game.Scoring;
 using osu.Game.Scoring.Legacy;
+using JsonSerializer = System.Text.Json.JsonSerializer;
 using Score = Bang.Database.Entities.Score;
 
 namespace Bang.Web.Controllers;
@@ -162,6 +166,25 @@ public class BeatmapScoreController(
 
 		if (frames is { Count: > 0 })
 		{
+			Ruleset ruleset = score.RulesetId switch
+			{
+				1 => new TaikoRuleset(),
+				2 => new CatchRuleset(),
+				3 => new ManiaRuleset(),
+				_ => new OsuRuleset(),
+			};
+
+			var apiMods = JsonConvert.DeserializeObject<APIMod[]?>(score.ModsJson) ?? [];
+			var mods = apiMods.Select(m => m.ToMod(ruleset)).ToArray();
+
+			var statistics = JsonConvert.DeserializeObject<Dictionary<HitResult, int>>(
+				score.StatisticsJson
+			) ?? new();
+
+			var maximumStatistics = JsonConvert.DeserializeObject<Dictionary<HitResult, int>>(
+				score.MaximumStatisticsJson
+			) ?? new();
+
 			var osuScore = new osu.Game.Scoring.Score
 			{
 				ScoreInfo = new ScoreInfo
@@ -172,13 +195,10 @@ public class BeatmapScoreController(
 					Accuracy = score.Accuracy,
 					Passed = score.Passed,
 					Date = score.EndedAt,
-					Ruleset = score.RulesetId switch
-					{
-						1 => new TaikoRuleset().RulesetInfo,
-						2 => new CatchRuleset().RulesetInfo,
-						3 => new ManiaRuleset().RulesetInfo,
-						_ => new OsuRuleset().RulesetInfo,
-					},
+					Ruleset = ruleset.RulesetInfo,
+					Mods = mods,
+					Statistics = statistics,
+					MaximumStatistics = maximumStatistics,
 					BeatmapInfo = new BeatmapInfo
 					{
 						OnlineID = score.BeatmapId,
