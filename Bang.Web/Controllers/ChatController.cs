@@ -197,8 +197,19 @@ public class ChatController(
 		if (channel == null)
 			return NotFound();
 
+		var users = (
+			await db
+				.ChatChannelUsers.AsNoTracking()
+				.Include(cu => cu.User)
+				.Where(cu => cu.ChannelId == channelId)
+				.Select(cu => cu.User)
+				.ToArrayAsync(ct)
+		)
+			.Select(u => BanchoUser.FromEntity(u))
+			.ToArray();
+
 		return BanchoJsonResult(
-			new { Channel = BanchoChatChannel.FromEntity(channel), Users = Array.Empty<object>() }
+			new { Channel = BanchoChatChannel.FromEntity(channel), Users = users }
 		);
 	}
 
@@ -315,6 +326,33 @@ public class ChatController(
 				),
 			}
 		);
+	}
+
+	[Authorize]
+	[HttpPut("channels/{channelId:int}/mark-as-read/{messageId:long}")]
+	public async Task<IActionResult> MarkChannelAsRead(
+		int channelId,
+		long messageId,
+		CancellationToken ct
+	)
+	{
+		int userId = GetCurrentUserId();
+
+		var membership = await db.ChatChannelUsers.FirstOrDefaultAsync(
+			cu => cu.ChannelId == channelId && cu.UserId == userId,
+			ct
+		);
+
+		if (membership == null)
+			return NotFound();
+
+		if (membership.LastReadId == null || messageId > membership.LastReadId)
+		{
+			membership.LastReadId = messageId;
+			await db.SaveChangesAsync(ct);
+		}
+
+		return Ok();
 	}
 
 	[HttpPost("ack")]
