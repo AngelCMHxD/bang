@@ -42,7 +42,7 @@ public class BanchoChatMessage
 			Timestamp = message.Timestamp,
 			IsAction = string.Equals(message.Type, "action", StringComparison.OrdinalIgnoreCase),
 			Type = message.Type,
-			Uuid = uuid ?? string.Empty,
+			Uuid = uuid ?? message.Uuid ?? string.Empty,
 			Sender =
 				includeSender && message.Sender != null
 					? BanchoUser.FromEntity(message.Sender)

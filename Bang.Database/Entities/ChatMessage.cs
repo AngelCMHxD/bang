@@ -8,6 +8,7 @@ public class ChatMessage
 	public required string Content { get; set; }
 	public DateTimeOffset Timestamp { get; set; } = DateTimeOffset.UtcNow;
 	public string Type { get; set; } = "plain"; // plain, markdown, action.
+	public string Uuid { get; set; } = string.Empty;
 
 	public User Sender { get; set; } = null!;
 }

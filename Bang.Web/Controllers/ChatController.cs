@@ -125,6 +125,7 @@ public class ChatController(BangDbContext db) : ControllerBase
 		int channelId,
 		[FromForm(Name = "message")] string? message,
 		[FromForm(Name = "is_action")] bool isAction,
+		[FromForm(Name = "uuid")] string? uuid,
 		CancellationToken ct
 	)
 	{
@@ -135,18 +136,31 @@ public class ChatController(BangDbContext db) : ControllerBase
 		if (channel == null)
 			return NotFound();
 
+		var userId = GetCurrentUserId();
+		var currentUser = await db
+			.Users.AsNoTracking()
+			.FirstOrDefaultAsync(u => u.Id == userId, ct);
+
+		if (currentUser == null)
+			return Unauthorized();
+
 		var newMessage = new ChatMessage
 		{
 			ChatChannelId = channelId,
-			SenderId = GetCurrentUserId(),
+			SenderId = userId,
 			Type = isAction ? "action" : "plain",
 			Content = message ?? string.Empty,
+			Uuid = uuid ?? String.Empty,
 		};
 
 		await db.ChatMessages.AddAsync(newMessage, ct);
 		await db.SaveChangesAsync(ct);
 
-		return BanchoJsonResult(BanchoChatMessage.FromEntity(newMessage, includeSender: true));
+		newMessage.Sender = currentUser;
+
+		return BanchoJsonResult(
+			BanchoChatMessage.FromEntity(newMessage, includeSender: true, uuid: uuid)
+		);
 	}
 
 	[Authorize]
