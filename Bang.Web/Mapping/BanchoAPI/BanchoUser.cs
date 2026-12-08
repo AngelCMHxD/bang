@@ -112,10 +112,14 @@ public class BanchoUserStatistics
 	[JsonPropertyName("grade_counts")]
 	public BanchoGradeCounts GradeCounts { get; set; } = new();
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public BanchoUser? User { get; set; }
+
 	public static BanchoUserStatistics FromEntity(
 		UserStatistic stats,
 		int? globalRank = null,
-		int? countryRank = null
+		int? countryRank = null,
+		BanchoUser? user = null
 	)
 	{
 		var (current, progress) = CalculateLevel(stats.TotalScore);
@@ -141,6 +145,7 @@ public class BanchoUserStatistics
 				SH = stats.SPlusCount,
 				A = stats.ACount,
 			},
+			User = user,
 		};
 	}
 
