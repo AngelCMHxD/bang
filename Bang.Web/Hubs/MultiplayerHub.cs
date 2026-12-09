@@ -476,10 +476,13 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 			foreach (var user in entry.Room.Users)
 			{
 				if (
-					user.State != MultiplayerUserState.Playing
-					&& user.State != MultiplayerUserState.WaitingForLoad
-					&& user.State != MultiplayerUserState.Loaded
-					&& user.State != MultiplayerUserState.FinishedPlay
+					user.State
+					is not (
+						MultiplayerUserState.Playing
+						or MultiplayerUserState.WaitingForLoad
+						or MultiplayerUserState.Loaded
+						or MultiplayerUserState.FinishedPlay
+					)
 				)
 					continue;
 
