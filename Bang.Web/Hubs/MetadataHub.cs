@@ -1,22 +1,69 @@
+using Bang.Database;
+using Bang.Database.Entities;
 using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using osu.Game.Online.Metadata;
 using osu.Game.Users;
 
 namespace Bang.Web.Hubs;
 
 [Authorize]
-public class MetadataHub(PlayerStatusService playerStatusService)
+public class MetadataHub(PlayerStatusService playerStatusService, BangDbContext db)
 	: Hub<IMetadataClient>,
 		IMetadataServer
 {
 	private int CurrentUserId => int.Parse(Context.UserIdentifier!);
 
-	public Task<BeatmapUpdates> GetChangesSince(int queueId)
+	private async Task BroadcastUserPresenceUpdate(int userId, UserPresence? presence)
 	{
-		throw new NotImplementedException();
+		await Clients.Group("presence").UserPresenceUpdated(userId, presence);
+
+		var friends = await db
+			.Relationships.AsNoTracking()
+			.Where(r => r.TargetId == userId && r.Type == RelationshipType.Friend)
+			.Select(r => r.UserId.ToString())
+			.ToListAsync();
+
+		if (friends.Count > 0)
+			await Clients.Users(friends).FriendPresenceUpdated(userId, presence);
 	}
+
+	private async Task SendFriendPresencesAsync()
+	{
+		var friendIds = await db
+			.Relationships.AsNoTracking()
+			.Where(r => r.UserId == CurrentUserId && r.Type == RelationshipType.Friend)
+			.Select(r => r.TargetId)
+			.ToListAsync();
+
+		foreach (var friendId in friendIds)
+		{
+			var presence = playerStatusService.GetUserPresence(friendId);
+			if (presence is { Status: not UserStatus.Offline })
+				await Clients.Caller.FriendPresenceUpdated(friendId, presence.Value);
+			else
+				await Clients.Caller.FriendPresenceUpdated(friendId, null);
+		}
+	}
+
+	public override async Task OnConnectedAsync()
+	{
+		await base.OnConnectedAsync();
+
+		if (!playerStatusService.GetUserPresence(CurrentUserId).HasValue)
+		{
+			var initial = new UserPresence { Status = UserStatus.Online, Activity = null };
+			playerStatusService.UpdateUserPresence(CurrentUserId, initial);
+			await BroadcastUserPresenceUpdate(CurrentUserId, initial);
+		}
+
+		await SendFriendPresencesAsync();
+	}
+
+	public Task<BeatmapUpdates> GetChangesSince(int queueId) =>
+		Task.FromResult(new BeatmapUpdates([], queueId));
 
 	public Task UpdateActivity(UserActivity? activity)
 	{
@@ -25,17 +72,16 @@ public class MetadataHub(PlayerStatusService playerStatusService)
 		{
 			var newPresence = new UserPresence { Status = UserStatus.Online, Activity = activity };
 			playerStatusService.UpdateUserPresence(CurrentUserId, newPresence);
-			return Clients.Groups("presence").UserPresenceUpdated(CurrentUserId, newPresence);
+			return BroadcastUserPresenceUpdate(CurrentUserId, newPresence);
 		}
-		;
 
 		presence = presence.Value with { Activity = activity };
 		playerStatusService.UpdateUserPresence(CurrentUserId, presence.Value);
 
 		if (presence.Value.Status == UserStatus.Offline)
-			return Clients.Groups("presence").UserPresenceUpdated(CurrentUserId, null);
+			return BroadcastUserPresenceUpdate(CurrentUserId, null);
 
-		return Clients.Groups("presence").UserPresenceUpdated(CurrentUserId, presence.Value);
+		return BroadcastUserPresenceUpdate(CurrentUserId, presence.Value);
 	}
 
 	public Task UpdateStatus(UserStatus? status)
@@ -51,23 +97,23 @@ public class MetadataHub(PlayerStatusService playerStatusService)
 			playerStatusService.UpdateUserPresence(CurrentUserId, newPresence);
 
 			if (newPresence.Status == UserStatus.Offline)
-				return Clients.Groups("presence").UserPresenceUpdated(CurrentUserId, null);
+				return BroadcastUserPresenceUpdate(CurrentUserId, null);
 
-			return Clients.Groups("presence").UserPresenceUpdated(CurrentUserId, newPresence);
+			return BroadcastUserPresenceUpdate(CurrentUserId, newPresence);
 		}
 
 		presence = presence.Value with { Status = status ?? UserStatus.Online };
 		playerStatusService.UpdateUserPresence(CurrentUserId, presence.Value);
 
 		if (presence.Value.Status == UserStatus.Offline)
-			return Clients.Groups("presence").UserPresenceUpdated(CurrentUserId, null);
+			return BroadcastUserPresenceUpdate(CurrentUserId, null);
 
-		return Clients.Groups("presence").UserPresenceUpdated(CurrentUserId, presence.Value);
+		return BroadcastUserPresenceUpdate(CurrentUserId, presence.Value);
 	}
 
 	public async Task BeginWatchingUserPresence()
 	{
-		await Groups.AddToGroupAsync(Context.ConnectionId, $"presence");
+		await Groups.AddToGroupAsync(Context.ConnectionId, "presence");
 
 		var presences = playerStatusService.GetAllUserPresences();
 		foreach (var (userId, presence) in presences)
@@ -81,7 +127,7 @@ public class MetadataHub(PlayerStatusService playerStatusService)
 
 	public Task EndWatchingUserPresence()
 	{
-		return Groups.RemoveFromGroupAsync(Context.ConnectionId, $"presence");
+		return Groups.RemoveFromGroupAsync(Context.ConnectionId, "presence");
 	}
 
 	public Task<MultiplayerPlaylistItemStats[]> BeginWatchingMultiplayerRoom(long id) =>
@@ -89,12 +135,12 @@ public class MetadataHub(PlayerStatusService playerStatusService)
 
 	public Task EndWatchingMultiplayerRoom(long id) => Task.CompletedTask;
 
-	public Task RefreshFriends() => Task.CompletedTask;
+	public Task RefreshFriends() => SendFriendPresencesAsync();
 
 	public override async Task OnDisconnectedAsync(Exception? exception)
 	{
 		playerStatusService.RemoveUserPresence(CurrentUserId);
-		await Clients.Groups("presence").UserPresenceUpdated(CurrentUserId, null);
+		await BroadcastUserPresenceUpdate(CurrentUserId, null);
 		await base.OnDisconnectedAsync(exception);
 	}
 }
