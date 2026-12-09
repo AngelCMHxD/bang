@@ -223,9 +223,7 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		{
 			currentItem.Expired = true;
 			currentItem.PlayedAt = DateTimeOffset.UtcNow;
-			await Clients
-				.Group($"room:{roomEntry.Room.RoomID}")
-				.PlaylistItemChanged(currentItem);
+			await Clients.Group($"room:{roomEntry.Room.RoomID}").PlaylistItemChanged(currentItem);
 		}
 
 		var nextItem = roomEntry.Room.Playlist.FirstOrDefault(p => !p.Expired);
