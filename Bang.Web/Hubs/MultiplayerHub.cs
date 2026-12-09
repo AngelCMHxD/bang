@@ -214,6 +214,9 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 
 					foreach (var roomUser in entry.Room.Users)
 					{
+						if (roomUser.State != MultiplayerUserState.Loaded)
+							continue;
+
 						roomUser.State = MultiplayerUserState.Playing;
 						await Clients
 							.Group($"room:{entry.Room.RoomID}")
