@@ -203,7 +203,7 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 			if (entry.Room.State == MultiplayerRoomState.WaitingForLoad)
 			{
 				if (
-					entry.Room.Users.Count(u => user.State == MultiplayerUserState.WaitingForLoad)
+					entry.Room.Users.Count(u => u.State == MultiplayerUserState.WaitingForLoad)
 					== 0
 				)
 				{
