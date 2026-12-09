@@ -81,12 +81,11 @@ public class UsersController(
 		if (ids is null || ids.Length == 0)
 			return BanchoJsonResult(new { Users = Array.Empty<BanchoUser>() });
 
-		var users = await db
-			.Users.AsNoTracking()
-			.Where(u => ids.Contains(u.Id))
-			.ToListAsync(ct);
+		var users = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync(ct);
 
-		return BanchoJsonResult(new { Users = users.Select(u => BanchoUser.FromEntity(u)).ToArray() });
+		return BanchoJsonResult(
+			new { Users = users.Select(u => BanchoUser.FromEntity(u)).ToArray() }
+		);
 	}
 
 	[HttpGet("users/{user}/{ruleset?}")]
