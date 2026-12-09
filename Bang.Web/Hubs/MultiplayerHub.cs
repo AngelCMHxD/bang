@@ -94,6 +94,9 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 			if (entry.Room.Host?.UserID != userId)
 				throw new InvalidStateException("Only the host can transfer host status");
 
+			if (entry.Room.Users.All(u => u.UserID != targetUserId))
+				throw new InvalidStateException("Target user is not in the room");
+
 			entry.Room.Host = entry.Room.Users.FirstOrDefault(u => u.UserID == targetUserId);
 
 			await Clients.Group($"room:{entry.Room.RoomID}").HostChanged(targetUserId);
