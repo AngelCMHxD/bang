@@ -205,9 +205,39 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		}
 	}
 
-	public Task ChangeBeatmapAvailability(BeatmapAvailability newBeatmapAvailability)
+	public async Task ChangeBeatmapAvailability(BeatmapAvailability newBeatmapAvailability)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+
+		try
+		{
+			var user = entry.Room.Users.FirstOrDefault(u => u.UserID == userId); // just in case of a race condition x2
+
+			if (user is null)
+				throw new InvalidStateException("User is not in the room");
+
+			user.BeatmapAvailability = newBeatmapAvailability;
+
+			await Clients
+				.Group($"room:{entry.Room.RoomID}")
+				.UserBeatmapAvailabilityChanged(userId, newBeatmapAvailability);
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public Task ChangeUserStyle(int? beatmapId, int? rulesetId)
