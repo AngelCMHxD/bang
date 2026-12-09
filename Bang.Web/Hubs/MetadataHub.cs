@@ -45,7 +45,7 @@ public class MetadataHub(PlayerStatusService playerStatusService)
 		{
 			var newPresence = new UserPresence
 			{
-				Status = status ?? UserStatus.Offline,
+				Status = status ?? UserStatus.Online,
 				Activity = null,
 			};
 			playerStatusService.UpdateUserPresence(CurrentUserId, newPresence);
@@ -56,7 +56,7 @@ public class MetadataHub(PlayerStatusService playerStatusService)
 			return Clients.Groups("presence").UserPresenceUpdated(CurrentUserId, newPresence);
 		}
 
-		presence = presence.Value with { Status = status };
+		presence = presence.Value with { Status = status ?? UserStatus.Online };
 		playerStatusService.UpdateUserPresence(CurrentUserId, presence.Value);
 
 		if (presence.Value.Status == UserStatus.Offline)
