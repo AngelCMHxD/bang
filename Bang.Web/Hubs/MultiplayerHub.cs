@@ -262,11 +262,8 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 			if (user is null)
 				throw new InvalidStateException("User is not in the room");
 
-			if (beatmapId is not null)
-				user.BeatmapId = beatmapId;
-
-			if (rulesetId is not null)
-				user.RulesetId = rulesetId;
+			user.BeatmapId = beatmapId;
+			user.RulesetId = rulesetId;
 
 			await Clients
 				.Group($"room:{entry.Room.RoomID}")
