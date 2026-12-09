@@ -203,8 +203,7 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 			if (entry.Room.State == MultiplayerRoomState.WaitingForLoad)
 			{
 				if (
-					entry.Room.Users.Count(u => u.State == MultiplayerUserState.WaitingForLoad)
-					== 0
+					entry.Room.Users.Count(u => u.State == MultiplayerUserState.WaitingForLoad) == 0
 				)
 				{
 					entry.Room.State = MultiplayerRoomState.Playing;
@@ -379,10 +378,14 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 
 			foreach (var user in entry.Room.Users)
 			{
-				if (
-					user.State != MultiplayerUserState.Ready
-					|| user.BeatmapAvailability.State != DownloadState.LocallyAvailable
-				)
+				bool isReady =
+					user.State == MultiplayerUserState.Ready
+					|| (
+						user.UserID == entry.Room.Host?.UserID
+						&& user.State == MultiplayerUserState.Idle
+					);
+
+				if (!isReady || user.BeatmapAvailability.State != DownloadState.LocallyAvailable)
 					continue;
 
 				user.State = MultiplayerUserState.WaitingForLoad;
