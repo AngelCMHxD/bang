@@ -124,6 +124,39 @@ public class BeatmapsController(BangDbContext db, IHttpClientFactory factory, IM
 		}
 	}
 
+	[HttpGet]
+	public async Task<IActionResult> GetBeatmaps(
+		[FromQuery(Name = "ids[]")] int[]? ids,
+		CancellationToken ct
+	)
+	{
+		if (ids is null || ids.Length == 0)
+			return Content(
+				JsonSerializer.Serialize(
+					new { Beatmaps = Array.Empty<BanchoBeatmap>() },
+					BanchoJson.Options
+				),
+				"application/json"
+			);
+
+		var beatmaps = await db
+			.Beatmaps.AsNoTracking()
+			.Include(b => b.Beatmapset)
+			.Where(b => ids.Contains(b.Id))
+			.ToListAsync(ct);
+
+		return Content(
+			JsonSerializer.Serialize(
+				new
+				{
+					Beatmaps = beatmaps.Select(b => BanchoBeatmap.FromEntity(b, true)).ToArray(),
+				},
+				BanchoJson.Options
+			),
+			"application/json"
+		);
+	}
+
 	[HttpGet("lookup")]
 	public async Task<IActionResult> GetBeatmapset(
 		CancellationToken ct,

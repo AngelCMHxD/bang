@@ -72,6 +72,23 @@ public class UsersController(
 		return BuildUserResponse(db.Users.Where(u => u.Id == userId), ruleset, ct);
 	}
 
+	[HttpGet("users")]
+	public async Task<IActionResult> GetUsers(
+		[FromQuery(Name = "ids[]")] int[]? ids,
+		CancellationToken ct
+	)
+	{
+		if (ids is null || ids.Length == 0)
+			return BanchoJsonResult(new { Users = Array.Empty<BanchoUser>() });
+
+		var users = await db
+			.Users.AsNoTracking()
+			.Where(u => ids.Contains(u.Id))
+			.ToListAsync(ct);
+
+		return BanchoJsonResult(new { Users = users.Select(u => BanchoUser.FromEntity(u)).ToArray() });
+	}
+
 	[HttpGet("users/{user}/{ruleset?}")]
 	public Task<IActionResult> GetUser(
 		string user,
