@@ -199,6 +199,30 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 			user.State = newState;
 
 			await Clients.Group($"room:{entry.Room.RoomID}").UserStateChanged(userId, newState);
+
+			if (entry.Room.State == MultiplayerRoomState.WaitingForLoad)
+			{
+				if (
+					entry.Room.Users.Count(u => user.State == MultiplayerUserState.WaitingForLoad)
+					== 0
+				)
+				{
+					entry.Room.State = MultiplayerRoomState.Playing;
+					await Clients
+						.Group($"room:{entry.Room.RoomID}")
+						.RoomStateChanged(MultiplayerRoomState.Playing);
+
+					foreach (var roomUser in entry.Room.Users)
+					{
+						roomUser.State = MultiplayerUserState.Playing;
+						await Clients
+							.Group($"room:{entry.Room.RoomID}")
+							.UserStateChanged(roomUser.UserID, MultiplayerUserState.Playing);
+					}
+
+					await Clients.Group($"room:{entry.Room.RoomID}").GameplayStarted();
+				}
+			}
 		}
 		finally
 		{
