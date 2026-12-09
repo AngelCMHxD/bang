@@ -173,9 +173,36 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		}
 	}
 
-	public Task ChangeState(MultiplayerUserState newState)
+	public async Task ChangeState(MultiplayerUserState newState)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			var user = entry.Room.Users.FirstOrDefault(u => u.UserID == userId); // just in case of a race condition
+
+			if (user is null)
+				throw new InvalidStateException("User is not in the room");
+
+			user.State = newState;
+
+			await Clients.Group($"room:{entry.Room.RoomID}").UserStateChanged(userId, newState);
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public Task ChangeBeatmapAvailability(BeatmapAvailability newBeatmapAvailability)
@@ -317,8 +344,13 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 
 			if (playlistItemId == entry.Room.Settings.PlaylistItemId)
 			{
-				entry.Room.Settings.PlaylistItemId = entry.Room.Playlist.FirstOrDefault(p => !p.Expired)?.ID ?? 0; // the fallback shouldn't happen though, as we check for count above
-				await Clients.Group($"room:{entry.Room.RoomID}").SettingsChanged(entry.Room.Settings);
+				entry.Room.Settings.PlaylistItemId = entry
+					.Room.Playlist.FirstOrDefault(p => !p.Expired)
+					?.ID
+					?? 0; // the fallback shouldn't happen though, as we check for count above
+				await Clients
+					.Group($"room:{entry.Room.RoomID}")
+					.SettingsChanged(entry.Room.Settings);
 			}
 
 			await Clients.Group($"room:{entry.Room.RoomID}").PlaylistItemRemoved(playlistItemId);
