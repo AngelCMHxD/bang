@@ -224,15 +224,16 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		if (entry is null)
 			throw new InvalidStateException("Room not found");
 
-		if (
-			entry.Room.Settings.QueueMode == QueueMode.HostOnly
-			&& entry.Room.Host?.UserID != userId
-		)
-			throw new InvalidStateException("Only the host can add playlist items");
-
 		await entry.Lock.WaitAsync();
+
 		try
 		{
+			if (
+				entry.Room.Settings.QueueMode == QueueMode.HostOnly
+				&& entry.Room.Host?.UserID != userId
+			)
+				throw new InvalidStateException("Only the host can add playlist items");
+
 			item.ID = entry.NextPlaylistItemId();
 			item.OwnerID = userId;
 			entry.Room.Playlist.Add(item);
