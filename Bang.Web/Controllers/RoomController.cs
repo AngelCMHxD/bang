@@ -12,8 +12,11 @@ namespace Bang.Web.Controllers;
 
 [ApiController]
 [Route("api/v2/rooms")]
-public class RoomController(MultiplayerRoomService multiplayerRoomService, BangDbContext db)
-	: ControllerBase
+public class RoomController(
+	MultiplayerRoomService multiplayerRoomService,
+	BangDbContext db,
+	ScoreSubmissionService scoreSubmissionService
+) : ControllerBase
 {
 	private ContentResult BanchoJsonResult<T>(T value) =>
 		Content(JsonSerializer.Serialize(value, BanchoJson.Options), "application/json");
@@ -118,6 +121,39 @@ public class RoomController(MultiplayerRoomService multiplayerRoomService, BangD
 		return Content(
 			JsonSerializer.Serialize(new { id = scoreToken.Id }, BanchoJson.Options),
 			"application/json"
+		);
+	}
+
+	[Authorize]
+	[HttpPut("{roomId:long}/playlist/{playlistItemId:long}/scores/{tokenId:long}")]
+	public async Task<IActionResult> SubmitMultiplayerScore(
+		long roomId,
+		long playlistItemId,
+		long tokenId,
+		CancellationToken ct
+	)
+	{
+		var roomEntry = multiplayerRoomService.GetRoomById(roomId);
+
+		if (roomEntry is null)
+			return NotFound(new { error = "Room not found" });
+
+		var playlistItem = roomEntry.Room.Playlist.FirstOrDefault(p => p.ID == playlistItemId);
+		if (playlistItem is null)
+			return NotFound(new { error = "Playlist item not found" });
+
+		SubmitSoloScoreRequest? req = await JsonSerializer.DeserializeAsync<SubmitSoloScoreRequest>(
+			Request.Body,
+			BanchoJson.Options,
+			ct
+		);
+
+		return await scoreSubmissionService.SubmitScore(
+			GetCurrentUserId(),
+			req,
+			null, // this makes SubmitScore query the id from the token instead. makes custom rulesets and diffs work
+			tokenId,
+			ct
 		);
 	}
 
