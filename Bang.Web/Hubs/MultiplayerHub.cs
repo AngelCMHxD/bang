@@ -1,6 +1,7 @@
 using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using osu.Game.Online;
 using osu.Game.Online.API;
 using osu.Game.Online.Matchmaking;
 using osu.Game.Online.Matchmaking.Requests;
@@ -313,9 +314,62 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		throw new NotImplementedException();
 	}
 
-	public Task StartMatch()
+	public async Task StartMatch()
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			if (entry.Room.Host?.UserID != userId)
+				throw new InvalidStateException("Only the host can start the match");
+
+			if (entry.Room.State != MultiplayerRoomState.Open)
+				throw new InvalidStateException("Match can't be started in the current state");
+
+			var currentPlaylistItem = entry.Room.Playlist.FirstOrDefault(p =>
+				p.ID == entry.Room.Settings.PlaylistItemId
+			);
+
+			if (currentPlaylistItem is null || currentPlaylistItem.Expired)
+				throw new InvalidStateException("Playlist item not found or expired");
+
+			entry.Room.State = MultiplayerRoomState.WaitingForLoad;
+
+			await Clients
+				.Group($"room:{entry.Room.RoomID}")
+				.RoomStateChanged(MultiplayerRoomState.WaitingForLoad);
+
+			foreach (var user in entry.Room.Users)
+			{
+				if (
+					user.State != MultiplayerUserState.Ready
+					|| user.BeatmapAvailability.State != DownloadState.LocallyAvailable
+				)
+					continue;
+
+				user.State = MultiplayerUserState.WaitingForLoad;
+				await Clients
+					.Group($"room:{entry.Room.RoomID}")
+					.UserStateChanged(user.UserID, MultiplayerUserState.WaitingForLoad);
+			}
+
+			await Clients.Group($"room:{entry.Room.RoomID}").LoadRequested();
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public Task AbortMatch()
