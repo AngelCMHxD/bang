@@ -240,14 +240,75 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		}
 	}
 
-	public Task ChangeUserStyle(int? beatmapId, int? rulesetId)
+	public async Task ChangeUserStyle(int? beatmapId, int? rulesetId)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			var user = entry.Room.Users.FirstOrDefault(u => u.UserID == userId); // just in case of a race condition x3
+
+			if (user is null)
+				throw new InvalidStateException("User is not in the room");
+
+			if (beatmapId is not null)
+				user.BeatmapId = beatmapId;
+
+			if (rulesetId is not null)
+				user.RulesetId = rulesetId;
+
+			await Clients
+				.Group($"room:{entry.Room.RoomID}")
+				.UserStyleChanged(userId, beatmapId, rulesetId);
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
-	public Task ChangeUserMods(IEnumerable<APIMod> newMods)
+	public async Task ChangeUserMods(IEnumerable<APIMod> newMods)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			var user = entry.Room.Users.FirstOrDefault(u => u.UserID == userId); // just in case of a race condition x4 lol
+
+			if (user is null)
+				throw new InvalidStateException("User is not in the room");
+
+			var apiMods = newMods as APIMod[] ?? newMods.ToArray();
+			user.Mods = apiMods;
+
+			await Clients.Group($"room:{entry.Room.RoomID}").UserModsChanged(userId, apiMods);
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public Task SendMatchRequest(MatchUserRequest request)
