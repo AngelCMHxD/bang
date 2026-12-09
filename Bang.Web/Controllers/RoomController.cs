@@ -1,7 +1,10 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Bang.Database;
+using Bang.Database.Entities;
 using Bang.Web.Mapping.BanchoAPI;
 using Bang.Web.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,5 +72,58 @@ public class RoomController(MultiplayerRoomService multiplayerRoomService, BangD
 			.ToDictionaryAsync(b => b.Id, ct);
 
 		return entries.Select(e => BanchoRoom.FromEntry(e, users, beatmaps)).ToArray();
+	}
+
+	[Authorize]
+	[HttpPost("{roomId:long}/playlist/{playlistItemId:long}/scores")]
+	public async Task<IActionResult> IssueScoreToken(
+		long roomId,
+		long playlistItemId,
+		[FromForm(Name = "ruleset_id")] int rulesetId,
+		[FromForm(Name = "beatmap_id")] int beatmapId,
+		[FromForm(Name = "beatmap_hash")] string? beatmapHash,
+		[FromForm(Name = "version_hash")] string? versionHash,
+		CancellationToken ct
+	)
+	{
+		int userId = GetCurrentUserId();
+
+		var roomEntry = multiplayerRoomService.GetRoomById(roomId);
+
+		if (roomEntry is null)
+			return NotFound(new { error = "Room not found" });
+
+		var playlistItem = roomEntry.Room.Playlist.FirstOrDefault(p => p.ID == playlistItemId);
+		if (playlistItem is null)
+			return NotFound(new { error = "Playlist item not found" });
+
+		bool beatmapExists = await db.Beatmaps.AnyAsync(b => b.Id == beatmapId, ct);
+		if (!beatmapExists)
+		{
+			return NotFound(new { error = "Beatmap not found" });
+		}
+
+		var scoreToken = new ScoreToken
+		{
+			UserId = userId,
+			BeatmapId = beatmapId,
+			RulesetId = rulesetId,
+			BeatmapHash = beatmapHash,
+			VersionHash = versionHash,
+		};
+
+		db.ScoreTokens.Add(scoreToken);
+		await db.SaveChangesAsync(ct);
+
+		return Content(
+			JsonSerializer.Serialize(new { id = scoreToken.Id }, BanchoJson.Options),
+			"application/json"
+		);
+	}
+
+	private int GetCurrentUserId()
+	{
+		var id = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub")!;
+		return int.Parse(id);
 	}
 }
