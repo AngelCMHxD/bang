@@ -73,14 +73,55 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		await base.OnDisconnectedAsync(exception);
 	}
 
-	public Task TransferHost(int userId)
+	public Task TransferHost(int targetUserId)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		if (entry.Room.Host?.UserID != userId)
+			throw new InvalidStateException("Only the host can transfer host status");
+
+		entry.Room.Host = entry.Room.Users.FirstOrDefault(u => u.UserID == targetUserId);
+
+		Clients.Group($"room:{entry.Room.RoomID}").HostChanged(targetUserId);
+		return Task.CompletedTask;
 	}
 
-	public Task KickUser(int userId)
+	public Task KickUser(int targetUserId)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		if (entry.Room.Host?.UserID != userId)
+			throw new InvalidStateException("Only the host can kick users");
+
+		if (entry.Room.Users.All(u => u.UserID != targetUserId))
+			throw new InvalidStateException("Target user is not in the room");
+
+		var kickedUser = entry.Room.Users.First(u => u.UserID == targetUserId);
+		entry.Room.Users.Remove(kickedUser);
+		multiplayerRoomService.UntrackUser(targetUserId);
+
+		Clients.Group($"room:{entry.Room.RoomID}").UserKicked(kickedUser);
+		return Task.CompletedTask;
 	}
 
 	public Task ChangeSettings(MultiplayerRoomSettings settings)
