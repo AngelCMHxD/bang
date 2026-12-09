@@ -5,6 +5,7 @@ using Bang.Web.Services;
 using MessagePack;
 using MessagePack.Resolvers;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using osu.Game.Online;
 
@@ -57,6 +58,12 @@ using (var scope = app.Services.CreateScope())
 	await DbSeeder.SeedAsync(db);
 }
 
+app.UseForwardedHeaders(
+	new ForwardedHeadersOptions
+	{
+		ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+	}
+);
 app.UseStaticFiles();
 app.UseWebSockets();
 app.UseAuthentication();
