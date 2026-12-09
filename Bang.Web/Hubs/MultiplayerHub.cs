@@ -249,14 +249,84 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		}
 	}
 
-	public Task EditPlaylistItem(MultiplayerPlaylistItem item)
+	public async Task EditPlaylistItem(MultiplayerPlaylistItem item)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			var playlistItem = entry.Room.Playlist.FirstOrDefault(p => p.ID == item.ID);
+
+			if (playlistItem is null)
+				throw new InvalidStateException("Playlist item not found");
+
+			if (playlistItem.OwnerID != userId && entry.Room.Host?.UserID != userId)
+				throw new InvalidStateException("User is not the owner of the playlist item");
+
+			item.OwnerID = playlistItem.OwnerID;
+
+			entry.Room.Playlist[entry.Room.Playlist.IndexOf(playlistItem)] = item;
+			await Clients.Group($"room:{entry.Room.RoomID}").PlaylistItemChanged(item);
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
-	public Task RemovePlaylistItem(long playlistItemId)
+	public async Task RemovePlaylistItem(long playlistItemId)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			if (entry.Room.Playlist.Count == 1)
+				throw new InvalidStateException("Cannot remove the last playlist item");
+
+			var playlistItem = entry.Room.Playlist.FirstOrDefault(p => p.ID == playlistItemId);
+
+			if (playlistItem is null)
+				throw new InvalidStateException("Playlist item not found");
+
+			if (playlistItem.OwnerID != userId && entry.Room.Host?.UserID != userId)
+				throw new InvalidStateException("User is not the owner of the playlist item");
+
+			entry.Room.Playlist.Remove(playlistItem);
+
+			if (playlistItemId == entry.Room.Settings.PlaylistItemId)
+			{
+				entry.Room.Settings.PlaylistItemId = entry.Room.Playlist.FirstOrDefault(p => !p.Expired)?.ID ?? 0; // the fallback shouldn't happen though, as we check for count above
+				await Clients.Group($"room:{entry.Room.RoomID}").SettingsChanged(entry.Room.Settings);
+			}
+
+			await Clients.Group($"room:{entry.Room.RoomID}").PlaylistItemRemoved(playlistItemId);
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public Task VoteToSkipIntro()
