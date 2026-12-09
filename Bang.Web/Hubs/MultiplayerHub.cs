@@ -1,3 +1,4 @@
+using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using osu.Game.Online.API;
@@ -12,15 +13,64 @@ using osu.Game.Online.Rooms;
 namespace Bang.Web.Hubs;
 
 [Authorize]
-public class MultiplayerHub
+public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 	: Hub<IMultiplayerClient>,
 		IMultiplayerServer,
 		IMatchmakingServer,
 		IRankedPlayServer
 {
-	public Task LeaveRoom()
+	public async Task LeaveRoom()
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			return;
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+		{
+			multiplayerRoomService.UntrackUser(userId);
+			return;
+		}
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			var user = entry.Room.Users.FirstOrDefault(u => u.UserID == userId);
+
+			if (user is null)
+				return;
+
+			entry.Room.Users.Remove(user);
+			multiplayerRoomService.UntrackUser(userId);
+
+			await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"room:{entry.Room.RoomID}");
+			await Clients.OthersInGroup($"room:{entry.Room.RoomID}").UserLeft(user);
+
+			if (entry.Room.Users.Count == 0)
+				multiplayerRoomService.TryRemoveRoom(entry.Room.RoomID);
+			else if (entry.Room.Host != null && entry.Room.Host.UserID == userId)
+			{
+				var newHost = entry.Room.Users.First();
+				entry.Room.Host = newHost;
+				await Clients
+					.OthersInGroup($"room:{entry.Room.RoomID}")
+					.HostChanged(newHost.UserID);
+			}
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
+	}
+
+	public override async Task OnDisconnectedAsync(Exception? exception)
+	{
+		await LeaveRoom();
+		await base.OnDisconnectedAsync(exception);
 	}
 
 	public Task TransferHost(int userId)
@@ -103,19 +153,81 @@ public class MultiplayerHub
 		throw new NotImplementedException();
 	}
 
-	public Task<MultiplayerRoom> CreateRoom(MultiplayerRoom room)
+	public async Task<MultiplayerRoom> CreateRoom(MultiplayerRoom room)
 	{
-		throw new NotImplementedException();
+		await LeaveRoom();
+		var newRoomId = multiplayerRoomService.NextRoomId();
+
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var multiplayerRoom = new MultiplayerRoom(newRoomId);
+		multiplayerRoom.Settings = room.Settings;
+
+		var newRoom = new RoomEntry(multiplayerRoom, room.Settings.Password);
+
+		foreach (var playlistItem in room.Playlist)
+		{
+			playlistItem.ID = newRoom.NextPlaylistItemId();
+			playlistItem.OwnerID = userId;
+			newRoom.Room.Playlist.Add(playlistItem);
+		}
+
+		if (newRoom.Room.Playlist.Count > 0)
+			newRoom.Room.Settings.PlaylistItemId = newRoom.Room.Playlist[0].ID;
+
+		var host = new MultiplayerRoomUser(userId);
+		newRoom.Room.Users.Add(host);
+		newRoom.Room.Host = host;
+
+		multiplayerRoomService.TryAddRoom(newRoom);
+
+		await Groups.AddToGroupAsync(Context.ConnectionId, $"room:{newRoom.Room.RoomID}");
+
+		return newRoom.Room;
 	}
 
-	public Task<MultiplayerRoom> JoinRoom(long roomId)
+	public async Task<MultiplayerRoom> JoinRoom(long roomId)
 	{
-		throw new NotImplementedException();
+		return await JoinRoomWithPassword(roomId, string.Empty);
 	}
 
-	public Task<MultiplayerRoom> JoinRoomWithPassword(long roomId, string password)
+	public async Task<MultiplayerRoom> JoinRoomWithPassword(long roomId, string password)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var entry = multiplayerRoomService.GetRoomById(roomId);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			if (
+				!string.IsNullOrEmpty(entry.Room.Settings.Password)
+				&& entry.Room.Settings.Password != password
+			)
+				throw new InvalidStateException("Incorrect password");
+
+			if (entry.Room.Users.Any(u => u.UserID == userId))
+				await Groups.AddToGroupAsync(Context.ConnectionId, $"room:{entry.Room.RoomID}");
+			else
+			{
+				var user = new MultiplayerRoomUser(userId);
+				entry.Room.Users.Add(user);
+
+				multiplayerRoomService.TrackUser(userId, entry.Room.RoomID);
+
+				await Groups.AddToGroupAsync(Context.ConnectionId, $"room:{entry.Room.RoomID}");
+				await Clients.OthersInGroup($"room:{entry.Room.RoomID}").UserJoined(user);
+			}
+
+			return entry.Room;
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public Task<MatchmakingPool[]> GetMatchmakingPoolsOfType(MatchmakingPoolType type)

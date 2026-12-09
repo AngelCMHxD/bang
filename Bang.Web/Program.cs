@@ -36,6 +36,7 @@ builder.Services.AddScoped<ScoringCalculatorService>();
 builder.Services.AddSingleton<ReplayBufferService>();
 builder.Services.AddSingleton<SpectatorStateService>();
 builder.Services.AddSingleton<NotificationWebSocketService>();
+builder.Services.AddSingleton<MultiplayerRoomService>();
 builder.Services.AddScoped<PlayerStatusService>();
 
 builder.Services.AddTransient<OsuApiAuthHandler>();
