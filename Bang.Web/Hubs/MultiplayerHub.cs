@@ -449,6 +449,7 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 						&& user.State == MultiplayerUserState.Idle
 					);
 
+				user.VotedToSkipIntro = false;
 				if (!isReady || user.BeatmapAvailability.State != DownloadState.LocallyAvailable)
 					continue;
 
@@ -692,9 +693,47 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		}
 	}
 
-	public Task VoteToSkipIntro()
+	public async Task VoteToSkipIntro()
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			if (entry.Room.State != MultiplayerRoomState.Playing)
+				throw new InvalidStateException("Can't skip intro in this state");
+
+			var user = entry.Room.Users.FirstOrDefault(u => u.UserID == userId);
+
+			if (user is null)
+				throw new InvalidStateException("User is not in the room");
+
+			if (user.VotedToSkipIntro)
+				return;
+
+			user.VotedToSkipIntro = true;
+			await Clients.Group($"room:{entry.Room.RoomID}").UserVotedToSkipIntro(userId, true);
+
+			if (
+				entry.Room.Users.Count(u => u.VotedToSkipIntro)
+				> entry.Room.Users.Count(u => u.State == MultiplayerUserState.Playing) / 2
+			)
+				await Clients.Group($"room:{entry.Room.RoomID}").VoteToSkipIntroPassed();
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public Task InvitePlayer(int userId)
