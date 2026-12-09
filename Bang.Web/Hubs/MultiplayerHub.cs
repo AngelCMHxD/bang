@@ -126,7 +126,26 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 
 	public Task ChangeSettings(MultiplayerRoomSettings settings)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		if (entry.Room.Host?.UserID != userId)
+			throw new InvalidStateException("Only the host can change room settings");
+
+		settings.PlaylistItemId = entry.Room.Settings.PlaylistItemId;
+		entry.Room.Settings = settings;
+
+		Clients.Group($"room:{entry.Room.RoomID}").SettingsChanged(settings);
+		return Task.CompletedTask;
 	}
 
 	public Task ChangeState(MultiplayerUserState newState)
