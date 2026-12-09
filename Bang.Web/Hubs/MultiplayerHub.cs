@@ -128,9 +128,39 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		throw new NotImplementedException();
 	}
 
-	public Task AddPlaylistItem(MultiplayerPlaylistItem item)
+	public async Task AddPlaylistItem(MultiplayerPlaylistItem item)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		if (
+			entry.Room.Settings.QueueMode == QueueMode.HostOnly
+			&& entry.Room.Host?.UserID != userId
+		)
+			throw new InvalidStateException("Only the host can add playlist items");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			item.ID = entry.NextPlaylistItemId();
+			item.OwnerID = userId;
+			entry.Room.Playlist.Add(item);
+
+			await Clients.Group($"room:{entry.Room.RoomID}").PlaylistItemAdded(item);
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public Task EditPlaylistItem(MultiplayerPlaylistItem item)
