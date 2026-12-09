@@ -73,6 +73,7 @@ public class UsersController(
 	}
 
 	[HttpGet("users")]
+	[HttpGet("users/lookup")]
 	public async Task<IActionResult> GetUsers(
 		[FromQuery(Name = "ids[]")] int[]? ids,
 		CancellationToken ct

@@ -145,6 +145,17 @@ public class BeatmapsController(BangDbContext db, IHttpClientFactory factory, IM
 			.Where(b => ids.Contains(b.Id))
 			.ToListAsync(ct);
 
+		var foundIds = beatmaps.Select(b => b.Id).ToHashSet();
+		foreach (int id in ids.Distinct())
+		{
+			if (foundIds.Contains(id))
+				continue;
+
+			var fetched = await GetBeatmapEntity(ct, id, null, null);
+			if (fetched is not null)
+				beatmaps.Add(fetched);
+		}
+
 		return Content(
 			JsonSerializer.Serialize(
 				new
