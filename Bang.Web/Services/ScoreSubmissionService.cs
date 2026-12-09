@@ -35,7 +35,8 @@ public class ScoreSubmissionService(
 		SubmitSoloScoreRequest? req,
 		int? beatmapId,
 		long tokenId,
-		CancellationToken ct
+		CancellationToken ct,
+		Action<long>? onScoreSaved = null
 	)
 	{
 		var token = await db.ScoreTokens.FirstOrDefaultAsync(
@@ -164,6 +165,8 @@ public class ScoreSubmissionService(
 		await UpdateUserStats(userId, score, ct);
 
 		score.User = user;
+
+		onScoreSaved?.Invoke(score.Id);
 
 		return new ContentResult
 		{

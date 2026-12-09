@@ -175,7 +175,7 @@ public class UsersController(
 			_ => [],
 		};
 
-		return BanchoJsonResult(scores.Select(BanchoScore.FromEntity).ToList());
+		return BanchoJsonResult(scores.Select(s => BanchoScore.FromEntity(s)).ToList());
 	}
 
 	private IQueryable<Score> ScoreDetails() =>

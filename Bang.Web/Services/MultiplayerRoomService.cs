@@ -8,11 +8,32 @@ public class RoomEntry(MultiplayerRoom room, string password)
 	private static long _nextPlaylistItemId = 0;
 
 	public MultiplayerRoom Room { get; set; } = room;
+	public ConcurrentDictionary<long, List<long>> PlaylistScores { get; set; } = new();
 	public string Password { get; set; } = password;
 	public DateTimeOffset CreateAt { get; } = DateTimeOffset.UtcNow;
 	public SemaphoreSlim Lock { get; } = new(1, 1);
 
 	public long NextPlaylistItemId() => Interlocked.Increment(ref _nextPlaylistItemId);
+
+	public void AddPlaylistScore(long playlistItemId, long scoreId)
+	{
+		var list = PlaylistScores.GetOrAdd(playlistItemId, _ => []);
+		lock (list)
+		{
+			list.Add(scoreId);
+		}
+	}
+
+	public long[] GetPlaylistScoreIds(long playlistItemId)
+	{
+		if (!PlaylistScores.TryGetValue(playlistItemId, out var list))
+			return [];
+
+		lock (list)
+		{
+			return list.ToArray();
+		}
+	}
 }
 
 public class MultiplayerRoomService()

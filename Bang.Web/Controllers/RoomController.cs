@@ -153,7 +153,54 @@ public class RoomController(
 			req,
 			null, // this makes SubmitScore query the id from the token instead. makes custom rulesets and diffs work
 			tokenId,
-			ct
+			ct,
+			onScoreSaved: scoreId => roomEntry.AddPlaylistScore(playlistItemId, scoreId)
+		);
+	}
+
+	[HttpGet("{roomId:long}/playlist/{playlistItemId:long}/scores")]
+	public async Task<IActionResult> GetScores(
+		long roomId,
+		long playlistItemId,
+		CancellationToken ct
+	)
+	{
+		var roomEntry = multiplayerRoomService.GetRoomById(roomId);
+
+		if (roomEntry is null)
+			return NotFound(new { error = "Room not found" });
+
+		var playlistItem = roomEntry.Room.Playlist.FirstOrDefault(p => p.ID == playlistItemId);
+		if (playlistItem is null)
+			return NotFound(new { error = "Playlist item not found" });
+
+		var scoreIds = roomEntry.GetPlaylistScoreIds(playlistItemId);
+
+		var scores = await db
+			.Scores.AsNoTracking()
+			.Include(s => s.User)
+			.Include(s => s.Beatmap)
+				.ThenInclude(b => b.Beatmapset)
+			.Where(s => scoreIds.Contains(s.Id))
+			.OrderByDescending(s => s.TotalScore)
+			.ThenBy(s => s.Id)
+			.ToListAsync(ct);
+
+		var userId = User.Identity?.IsAuthenticated == true ? GetCurrentUserId() : -1;
+		var userScore = scores.FirstOrDefault(s => s.UserId == userId);
+		var mappedUserScore = userScore is not null
+			? BanchoScore.FromEntity(userScore, scores.IndexOf(userScore) + 1)
+			: null;
+
+		return BanchoJsonResult(
+			new
+			{
+				Scores = scores
+					.Select(s => BanchoScore.FromEntity(s, scores.IndexOf(s) + 1))
+					.ToList(),
+				Total = scores.Count,
+				UserScore = mappedUserScore,
+			}
 		);
 	}
 

@@ -35,6 +35,9 @@ public class BanchoScore
 	public double? PP { get; set; }
 
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public int? Position { get; set; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public BanchoScoreWeight? Weight { get; set; }
 
 	public bool HasReplay { get; set; }
@@ -66,7 +69,7 @@ public class BanchoScore
 		"Replays"
 	);
 
-	public static BanchoScore FromEntity(Score score)
+	public static BanchoScore FromEntity(Score score, int? position = null)
 	{
 		using var modsDoc = JsonDocument.Parse(score.ModsJson);
 		using var statsDoc = JsonDocument.Parse(score.StatisticsJson);
@@ -75,6 +78,7 @@ public class BanchoScore
 		return new BanchoScore
 		{
 			Id = score.Id,
+			Position = position,
 			UserId = score.UserId,
 			BeatmapId = score.BeatmapId,
 			RulesetId = score.RulesetId,
