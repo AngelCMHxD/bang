@@ -34,6 +34,7 @@ builder.Services.AddMemoryCache();
 
 builder.Services.AddHttpClient<OsuFileCacheService>();
 builder.Services.AddScoped<ScoringCalculatorService>();
+builder.Services.AddScoped<ScoreSubmissionService>();
 builder.Services.AddSingleton<ReplayBufferService>();
 builder.Services.AddSingleton<SpectatorStateService>();
 builder.Services.AddSingleton<NotificationWebSocketService>();
