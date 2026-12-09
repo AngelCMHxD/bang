@@ -61,6 +61,8 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 					.OthersInGroup($"room:{entry.Room.RoomID}")
 					.HostChanged(newHost.UserID);
 			}
+
+			await CheckMatchFinished(entry);
 		}
 		finally
 		{
@@ -174,6 +176,46 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		}
 	}
 
+	private async Task CheckMatchFinished(RoomEntry roomEntry)
+	{
+		if (
+			roomEntry.Room.State != MultiplayerRoomState.Playing
+			&& roomEntry.Room.State != MultiplayerRoomState.WaitingForLoad
+		)
+			return;
+
+		var usersPlaying = roomEntry
+			.Room.Users.Where(u => u.State == MultiplayerUserState.Playing)
+			.ToList();
+		var usersLoaded = roomEntry
+			.Room.Users.Where(u => u.State == MultiplayerUserState.Loaded)
+			.ToList();
+		var usersWaitingForLoad = roomEntry
+			.Room.Users.Where(u => u.State == MultiplayerUserState.WaitingForLoad)
+			.ToList();
+
+		if (usersPlaying.Count != 0 || usersLoaded.Count != 0 || usersWaitingForLoad.Count != 0)
+			return;
+
+		roomEntry.Room.State = MultiplayerRoomState.Open;
+		await Clients
+			.Group($"room:{roomEntry.Room.RoomID}")
+			.RoomStateChanged(MultiplayerRoomState.Open);
+
+		foreach (var user in roomEntry.Room.Users)
+		{
+			if (user.State != MultiplayerUserState.FinishedPlay)
+				continue;
+
+			user.State = MultiplayerUserState.Results;
+			await Clients
+				.Group($"room:{roomEntry.Room.RoomID}")
+				.UserStateChanged(user.UserID, MultiplayerUserState.Results);
+		}
+
+		await Clients.Group($"room:{roomEntry.Room.RoomID}").ResultsReady();
+	}
+
 	public async Task ChangeState(MultiplayerUserState newState)
 	{
 		var userId = int.Parse(Context.UserIdentifier!);
@@ -225,6 +267,8 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 					await Clients.Group($"room:{entry.Room.RoomID}").GameplayStarted();
 				}
 			}
+
+			await CheckMatchFinished(entry);
 		}
 		finally
 		{
@@ -407,9 +451,39 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		throw new NotImplementedException();
 	}
 
-	public Task AbortGameplay()
+	public async Task AbortGameplay()
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			var user = entry.Room.Users.FirstOrDefault(u => u.UserID == userId);
+
+			if (user is null)
+				throw new InvalidStateException("User is not in the room");
+
+			user.State = MultiplayerUserState.Idle;
+			await Clients
+				.Group($"room:{entry.Room.RoomID}")
+				.UserStateChanged(userId, MultiplayerUserState.Idle);
+
+			await CheckMatchFinished(entry);
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public async Task AddPlaylistItem(MultiplayerPlaylistItem item)
