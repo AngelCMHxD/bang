@@ -214,6 +214,28 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		}
 
 		await Clients.Group($"room:{roomEntry.Room.RoomID}").ResultsReady();
+
+		var currentItem = roomEntry.Room.Playlist.FirstOrDefault(p =>
+			p.ID == roomEntry.Room.Settings.PlaylistItemId
+		);
+
+		if (currentItem is not null && !currentItem.Expired)
+		{
+			currentItem.Expired = true;
+			currentItem.PlayedAt = DateTimeOffset.UtcNow;
+			await Clients
+				.Group($"room:{roomEntry.Room.RoomID}")
+				.PlaylistItemChanged(currentItem);
+		}
+
+		var nextItem = roomEntry.Room.Playlist.FirstOrDefault(p => !p.Expired);
+		if (nextItem is not null && nextItem.ID != roomEntry.Room.Settings.PlaylistItemId)
+		{
+			roomEntry.Room.Settings.PlaylistItemId = nextItem.ID;
+			await Clients
+				.Group($"room:{roomEntry.Room.RoomID}")
+				.SettingsChanged(roomEntry.Room.Settings);
+		}
 	}
 
 	public async Task ChangeState(MultiplayerUserState newState)
@@ -569,6 +591,17 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 			entry.Room.Playlist.Add(item);
 
 			await Clients.Group($"room:{entry.Room.RoomID}").PlaylistItemAdded(item);
+
+			var currentItem = entry.Room.Playlist.FirstOrDefault(p =>
+				p.ID == entry.Room.Settings.PlaylistItemId
+			);
+			if (currentItem is null || currentItem.Expired)
+			{
+				entry.Room.Settings.PlaylistItemId = item.ID;
+				await Clients
+					.Group($"room:{entry.Room.RoomID}")
+					.SettingsChanged(entry.Room.Settings);
+			}
 		}
 		finally
 		{
