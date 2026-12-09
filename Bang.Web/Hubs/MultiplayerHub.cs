@@ -446,9 +446,60 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		}
 	}
 
-	public Task AbortMatch()
+	public async Task AbortMatch()
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			if (entry.Room.Host?.UserID != userId)
+				throw new InvalidStateException("Only the host can abort the match");
+
+			if (
+				entry.Room.State != MultiplayerRoomState.Playing
+				&& entry.Room.State != MultiplayerRoomState.WaitingForLoad
+			)
+				throw new InvalidStateException("Match can't be aborted in the current state");
+
+			entry.Room.State = MultiplayerRoomState.Open;
+			foreach (var user in entry.Room.Users)
+			{
+				if (
+					user.State != MultiplayerUserState.Playing
+					&& user.State != MultiplayerUserState.WaitingForLoad
+					&& user.State != MultiplayerUserState.Loaded
+					&& user.State != MultiplayerUserState.FinishedPlay
+				)
+					continue;
+
+				user.State = MultiplayerUserState.Idle;
+				await Clients
+					.Group($"room:{entry.Room.RoomID}")
+					.UserStateChanged(user.UserID, MultiplayerUserState.Idle);
+			}
+
+			await Clients
+				.Group($"room:{entry.Room.RoomID}")
+				.RoomStateChanged(MultiplayerRoomState.Open);
+			await Clients
+				.Group($"room:{entry.Room.RoomID}")
+				.GameplayAborted(GameplayAbortReason.HostAbortedTheMatch);
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public async Task AbortGameplay()
