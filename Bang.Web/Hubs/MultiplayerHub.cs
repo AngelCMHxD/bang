@@ -478,33 +478,7 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangD
 							if (entry.Room.State != MultiplayerRoomState.Open)
 								return;
 
-							entry.Room.ActiveCountdowns.Remove(multiCountdown);
-							await hubContext.Clients.Group($"room:{entry.Room.RoomID}")
-								.MatchEvent(new CountdownStoppedEvent(multiCountdown.ID));
-
-							entry.Room.State = MultiplayerRoomState.WaitingForLoad;
-							await hubContext.Clients.Group($"room:{entry.Room.RoomID}")
-								.RoomStateChanged(MultiplayerRoomState.WaitingForLoad);
-
-							foreach (var user in entry.Room.Users)
-							{
-								bool isReady =
-									user.State == MultiplayerUserState.Ready
-									|| (
-										user.UserID == entry.Room.Host?.UserID
-										&& user.State == MultiplayerUserState.Idle
-									);
-
-								user.VotedToSkipIntro = false;
-								if (!isReady || user.BeatmapAvailability.State != DownloadState.LocallyAvailable)
-									continue;
-
-								user.State = MultiplayerUserState.WaitingForLoad;
-								await hubContext.Clients.Group($"room:{entry.Room.RoomID}")
-									.UserStateChanged(user.UserID, MultiplayerUserState.WaitingForLoad);
-							}
-
-							await hubContext.Clients.Group($"room:{entry.Room.RoomID}").LoadRequested();
+							await StartMatchInternal(entry);
 						}
 						finally
 						{
@@ -575,37 +549,54 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangD
 			if (currentPlaylistItem is null || currentPlaylistItem.Expired)
 				throw new InvalidStateException("Playlist item not found or expired");
 
-			entry.Room.State = MultiplayerRoomState.WaitingForLoad;
-
-			await Clients
-				.Group($"room:{entry.Room.RoomID}")
-				.RoomStateChanged(MultiplayerRoomState.WaitingForLoad);
-
-			foreach (var user in entry.Room.Users)
-			{
-				bool isReady =
-					user.State == MultiplayerUserState.Ready
-					|| (
-						user.UserID == entry.Room.Host?.UserID
-						&& user.State == MultiplayerUserState.Idle
-					);
-
-				user.VotedToSkipIntro = false;
-				if (!isReady || user.BeatmapAvailability.State != DownloadState.LocallyAvailable)
-					continue;
-
-				user.State = MultiplayerUserState.WaitingForLoad;
-				await Clients
-					.Group($"room:{entry.Room.RoomID}")
-					.UserStateChanged(user.UserID, MultiplayerUserState.WaitingForLoad);
-			}
-
-			await Clients.Group($"room:{entry.Room.RoomID}").LoadRequested();
+			await StartMatchInternal(entry);
 		}
 		finally
 		{
 			entry.Lock.Release();
 		}
+	}
+
+	private async Task StartMatchInternal(RoomEntry entry)
+	{
+		entry.CountdownCancellationTokenSource?.Cancel();
+		entry.CountdownCancellationTokenSource?.Dispose();
+		entry.CountdownCancellationTokenSource = null;
+
+		foreach (var countdown in entry.Room.ActiveCountdowns)
+		{
+			await hubContext
+				.Clients.Group($"room:{entry.Room.RoomID}")
+				.MatchEvent(new CountdownStoppedEvent(countdown.ID));
+		}
+
+		entry.Room.ActiveCountdowns.Clear();
+		entry.Room.State = MultiplayerRoomState.WaitingForLoad;
+
+		await hubContext
+			.Clients.Group($"room:{entry.Room.RoomID}")
+			.RoomStateChanged(MultiplayerRoomState.WaitingForLoad);
+
+		foreach (var user in entry.Room.Users)
+		{
+			bool isReady =
+				user.State == MultiplayerUserState.Ready
+				|| (
+					user.UserID == entry.Room.Host?.UserID
+					&& user.State == MultiplayerUserState.Idle
+				);
+
+			user.VotedToSkipIntro = false;
+			if (!isReady || user.BeatmapAvailability.State != DownloadState.LocallyAvailable)
+				continue;
+
+			user.State = MultiplayerUserState.WaitingForLoad;
+			await hubContext
+				.Clients.Group($"room:{entry.Room.RoomID}")
+				.UserStateChanged(user.UserID, MultiplayerUserState.WaitingForLoad);
+		}
+
+		await hubContext.Clients.Group($"room:{entry.Room.RoomID}").LoadRequested();
 	}
 
 	public async Task AbortMatch()
