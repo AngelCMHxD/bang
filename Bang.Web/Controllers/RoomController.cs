@@ -233,6 +233,9 @@ public class RoomController(
 			.ThenBy(s => s.Id)
 			.ToListAsync(ct);
 
+		if (roomEntry.Room.Settings.MatchType == osu.Game.Online.Rooms.MatchType.Playlists)
+			scores = scores.Where(s => s.Passed).GroupBy(s => s.UserId).Select(g => g.First()).ToList();
+
 		var userId = User.Identity?.IsAuthenticated == true ? GetCurrentUserId() : -1;
 		var userScore = scores.FirstOrDefault(s => s.UserId == userId);
 		var mappedUserScore = userScore is not null
@@ -306,6 +309,74 @@ public class RoomController(
 			return Forbid();
 
 		return NoContent();
+	}
+
+	[Authorize]
+	[HttpGet("{roomId:long}/leaderboard")]
+	public async Task<IActionResult> GetRoomLeaderboard(long roomId, CancellationToken ct)
+	{
+		var entry = multiplayerRoomService.GetRoomById(roomId);
+
+		if (entry is null)
+			return NotFound();
+
+		var scoreIds = entry
+			.Room.Playlist.SelectMany(p => entry.GetPlaylistScoreIds(p.ID))
+			.ToList();
+
+		var scores = await db
+			.Scores.AsNoTracking()
+			.Include(s => s.User)
+			.Include(s => s.Beatmap)
+				.ThenInclude(b => b.Beatmapset)
+			.Where(s => scoreIds.Contains(s.Id))
+			.OrderByDescending(s => s.TotalScore)
+			.ThenBy(s => s.Id)
+			.ToListAsync(ct);
+
+		var grouped = scores
+			.GroupBy(s => s.UserId)
+			.Select(g =>
+			{
+				var passed = g.Where(s => s.Passed).ToList();
+				var best = (passed.Count > 0 ? passed : g.ToList())
+					.OrderByDescending(s => s.TotalScore)
+					.First();
+
+				return new
+				{
+					UserId = g.Key,
+					RoomId = roomId,
+					Attempts = g.Count(),
+					Completed = passed.Select(s => s.BeatmapId).Distinct().Count(),
+					TotalScore = best.TotalScore,
+					Accuracy = best.Accuracy,
+					Pp = best.PP,
+					User = BanchoUser.FromEntity(best.User),
+				};
+			})
+			.OrderByDescending(x => x.TotalScore)
+			.Select(
+				(x, i) =>
+					new
+					{
+						x.UserId,
+						x.RoomId,
+						Position = i + 1,
+						x.Attempts,
+						x.Completed,
+						x.TotalScore,
+						x.Accuracy,
+						x.Pp,
+						x.User,
+					}
+			)
+			.ToArray();
+
+		int currentUserId = GetCurrentUserId();
+		var userScore = grouped.FirstOrDefault(x => x.UserId == currentUserId);
+
+		return BanchoJsonResult(new { Leaderboard = grouped, UserScore = userScore });
 	}
 
 	private int GetCurrentUserId()
