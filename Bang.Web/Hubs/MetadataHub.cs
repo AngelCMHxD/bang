@@ -5,14 +5,17 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using osu.Game.Online.Metadata;
+using osu.Game.Online.Multiplayer;
 using osu.Game.Users;
 
 namespace Bang.Web.Hubs;
 
 [Authorize]
-public class MetadataHub(PlayerStatusService playerStatusService, BangDbContext db)
-	: Hub<IMetadataClient>,
-		IMetadataServer
+public class MetadataHub(
+	PlayerStatusService playerStatusService,
+	BangDbContext db,
+	MultiplayerRoomService multiplayerRoomService
+) : Hub<IMetadataClient>, IMetadataServer
 {
 	private int CurrentUserId => int.Parse(Context.UserIdentifier!);
 
@@ -130,10 +133,51 @@ public class MetadataHub(PlayerStatusService playerStatusService, BangDbContext 
 		return Groups.RemoveFromGroupAsync(Context.ConnectionId, "presence");
 	}
 
-	public Task<MultiplayerPlaylistItemStats[]> BeginWatchingMultiplayerRoom(long id) =>
-		Task.FromResult(Array.Empty<MultiplayerPlaylistItemStats>());
+	public async Task<MultiplayerPlaylistItemStats[]> BeginWatchingMultiplayerRoom(long id)
+	{
+		var entry = multiplayerRoomService.GetRoomById(id);
+		if (entry is null)
+			return [];
 
-	public Task EndWatchingMultiplayerRoom(long id) => Task.CompletedTask;
+		await Groups.AddToGroupAsync(Context.ConnectionId, $"multiplayer-room:{id}");
+
+		var statsList = new List<MultiplayerPlaylistItemStats>();
+
+		foreach (var item in entry.Room.Playlist)
+		{
+			var scoreIds = entry.GetPlaylistScoreIds(item.ID);
+			var stats = new MultiplayerPlaylistItemStats { PlaylistItemID = item.ID };
+
+			if (scoreIds.Length > 0)
+			{
+				var scores = await db
+					.Scores.AsNoTracking()
+					.Where(s => scoreIds.Contains(s.Id) && s.Passed)
+					.Select(s => new { s.Id, s.TotalScore })
+					.ToListAsync();
+
+				foreach (var score in scores)
+				{
+					int bin = Math.Clamp(
+						(int)(score.TotalScore / 100_000),
+						0,
+						MultiplayerPlaylistItemStats.TOTAL_SCORE_DISTRIBUTION_BINS - 1
+					);
+					stats.TotalScoreDistribution[bin]++;
+					stats.CumulativeScore += score.TotalScore;
+					if ((ulong)score.Id > stats.LastProcessedScoreID)
+						stats.LastProcessedScoreID = (ulong)score.Id;
+				}
+			}
+
+			statsList.Add(stats);
+		}
+
+		return statsList.ToArray();
+	}
+
+	public Task EndWatchingMultiplayerRoom(long id) =>
+		Groups.RemoveFromGroupAsync(Context.ConnectionId, $"multiplayer-room:{id}");
 
 	public Task RefreshFriends() => SendFriendPresencesAsync();
 

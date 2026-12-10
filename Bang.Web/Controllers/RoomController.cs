@@ -2,11 +2,14 @@ using System.Security.Claims;
 using System.Text.Json;
 using Bang.Database;
 using Bang.Database.Entities;
+using Bang.Web.Hubs;
 using Bang.Web.Mapping.BanchoAPI;
 using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using osu.Game.Online.Metadata;
 
 namespace Bang.Web.Controllers;
 
@@ -15,7 +18,8 @@ namespace Bang.Web.Controllers;
 public class RoomController(
 	MultiplayerRoomService multiplayerRoomService,
 	BangDbContext db,
-	ScoreSubmissionService scoreSubmissionService
+	ScoreSubmissionService scoreSubmissionService,
+	IHubContext<MetadataHub, IMetadataClient> metadataHub
 ) : ControllerBase
 {
 	private ContentResult BanchoJsonResult<T>(T value) =>
@@ -148,14 +152,40 @@ public class RoomController(
 			ct
 		);
 
-		return await scoreSubmissionService.SubmitScore(
-			GetCurrentUserId(),
+		int userId = GetCurrentUserId();
+		long? savedScoreId = null;
+
+		var result = await scoreSubmissionService.SubmitScore(
+			userId,
 			req,
 			null, // this makes SubmitScore query the id from the token instead. makes custom rulesets and diffs work
 			tokenId,
 			ct,
-			onScoreSaved: scoreId => roomEntry.AddPlaylistScore(playlistItemId, scoreId)
+			onScoreSaved: scoreId =>
+			{
+				savedScoreId = scoreId;
+				roomEntry.AddPlaylistScore(playlistItemId, scoreId);
+			}
 		);
+
+		if (savedScoreId.HasValue && req is not null)
+		{
+			await metadataHub
+				.Clients.Group($"multiplayer-room:{roomId}")
+				.MultiplayerRoomScoreSet(
+					new MultiplayerRoomScoreSetEvent
+					{
+						RoomID = roomId,
+						PlaylistItemID = playlistItemId,
+						ScoreID = savedScoreId.Value,
+						UserID = userId,
+						TotalScore = req.TotalScore,
+						NewRank = null,
+					}
+				);
+		}
+
+		return result;
 	}
 
 	[HttpGet("{roomId:long}/playlist/{playlistItemId:long}/scores")]
