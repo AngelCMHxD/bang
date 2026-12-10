@@ -112,7 +112,7 @@ public class RoomController(
 	{
 		int userId = GetCurrentUserId();
 
-		var roomEntry = multiplayerRoomService.GetRoomById(roomId);
+		var roomEntry = await GetRoomOrDailyChallengeAsync(roomId, ct);
 
 		if (roomEntry is null)
 			return NotFound(new { error = "Room not found" });
@@ -154,7 +154,7 @@ public class RoomController(
 		CancellationToken ct
 	)
 	{
-		var roomEntry = multiplayerRoomService.GetRoomById(roomId);
+		var roomEntry = await GetRoomOrDailyChallengeAsync(roomId, ct);
 
 		if (roomEntry is null)
 			return NotFound(new { error = "Room not found" });
@@ -212,7 +212,7 @@ public class RoomController(
 		CancellationToken ct
 	)
 	{
-		var roomEntry = multiplayerRoomService.GetRoomById(roomId);
+		var roomEntry = await GetRoomOrDailyChallengeAsync(roomId, ct);
 
 		if (roomEntry is null)
 			return NotFound(new { error = "Room not found" });
@@ -267,7 +267,7 @@ public class RoomController(
 		if (userId != currentUserId)
 			return Forbid();
 
-		var entry = multiplayerRoomService.GetRoomById(roomId);
+		var entry = await GetRoomOrDailyChallengeAsync(roomId, ct);
 
 		if (entry is null)
 			return NotFound();
@@ -319,7 +319,7 @@ public class RoomController(
 	[HttpGet("{roomId:long}/leaderboard")]
 	public async Task<IActionResult> GetRoomLeaderboard(long roomId, CancellationToken ct)
 	{
-		var entry = multiplayerRoomService.GetRoomById(roomId);
+		var entry = await GetRoomOrDailyChallengeAsync(roomId, ct);
 
 		if (entry is null)
 			return NotFound();
@@ -381,6 +381,16 @@ public class RoomController(
 		var userScore = grouped.FirstOrDefault(x => x.UserId == currentUserId);
 
 		return BanchoJsonResult(new { Leaderboard = grouped, UserScore = userScore });
+	}
+
+	private async Task<RoomEntry?> GetRoomOrDailyChallengeAsync(long roomId, CancellationToken ct)
+	{
+		var roomEntry = multiplayerRoomService.GetRoomById(roomId);
+		if (roomEntry is not null)
+			return roomEntry;
+
+		await dailyChallengeService.GetCurrentChallengeAsync(ct);
+		return multiplayerRoomService.GetRoomById(roomId);
 	}
 
 	private int GetCurrentUserId()
