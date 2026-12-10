@@ -517,6 +517,23 @@ public class MultiplayerHub(
 						.Group($"room:{entry.Room.RoomID}")
 						.MatchEvent(new CountdownStoppedEvent(stopCountdown.ID));
 					break;
+
+				case RollRequest rollRequest:
+					var maxRoll = (int)Math.Min(rollRequest.Max ?? 100, 100);
+					int result = new Random().Next(1, maxRoll + 1);
+
+					await Clients
+						.Group($"room:{entry.Room.RoomID}")
+						.MatchEvent(
+							new RollEvent
+							{
+								UserID = userId,
+								Max = (uint)maxRoll,
+								Result = (uint)result,
+							}
+						);
+
+					break;
 			}
 		}
 		finally
