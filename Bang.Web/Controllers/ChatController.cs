@@ -47,6 +47,7 @@ public class ChatController(
 		return BanchoJsonResult(channels);
 	}
 
+	[Authorize]
 	[HttpPut("channels/{channelId:int}/users/{userId:int}")]
 	public async Task<IActionResult> AddUserToChannel(
 		int channelId,
@@ -54,6 +55,9 @@ public class ChatController(
 		CancellationToken ct
 	)
 	{
+		if (userId != GetCurrentUserId())
+			return Forbid();
+
 		var channel = await db
 			.ChatChannels.AsNoTracking()
 			.FirstOrDefaultAsync(c => c.Id == channelId, ct);
@@ -66,6 +70,12 @@ public class ChatController(
 			cu => cu.ChannelId == channelId && cu.UserId == userId,
 			ct
 		);
+
+		if (
+			channel.Type is not (ChatChannelType.Public or ChatChannelType.Announce)
+			&& membership is null
+		)
+			return Forbid();
 
 		if (membership == null)
 		{
@@ -94,6 +104,7 @@ public class ChatController(
 		return BanchoJsonResult(banchoChannel);
 	}
 
+	[Authorize]
 	[HttpDelete("channels/{channelId:int}/users/{userId:int}")]
 	public async Task<IActionResult> RemoveUserFromChannel(
 		int channelId,
@@ -101,6 +112,9 @@ public class ChatController(
 		CancellationToken ct
 	)
 	{
+		if (userId != GetCurrentUserId())
+			return Forbid();
+
 		var channel = await db
 			.ChatChannels.AsNoTracking()
 			.FirstOrDefaultAsync(c => c.Id == channelId, ct);
@@ -139,6 +153,17 @@ public class ChatController(
 
 		if (channel == null)
 			return NotFound();
+
+		var currentUserId = TryGetCurrentUserId();
+		var membership = await db
+			.ChatChannelUsers.AsNoTracking()
+			.FirstOrDefaultAsync(cu => cu.ChannelId == channelId && cu.UserId == currentUserId, ct);
+
+		if (
+			channel.Type is not (ChatChannelType.Public or ChatChannelType.Announce)
+			&& membership is null
+		)
+			return Forbid();
 
 		var query = db
 			.ChatMessages.AsNoTracking()
@@ -185,6 +210,14 @@ public class ChatController(
 
 		if (currentUser == null)
 			return Unauthorized();
+
+		var membership = await db.ChatChannelUsers.AnyAsync(
+			cu => cu.ChannelId == channelId && cu.UserId == userId,
+			ct
+		);
+
+		if (!membership || channel.Type == ChatChannelType.Announce)
+			return Forbid();
 
 		var newMessage = new ChatMessage
 		{
@@ -241,6 +274,13 @@ public class ChatController(
 			.Where(cu => cu.ChannelId == channelId)
 			.ToArrayAsync(ct);
 
+		int? currentUserId = TryGetCurrentUserId();
+		if (
+			channel.Type != ChatChannelType.Public
+			&& memberships.All(m => m.UserId != currentUserId)
+		)
+			return Forbid();
+
 		var users = memberships.Select(cu => BanchoUser.FromEntity(cu.User)).ToArray();
 
 		long? lastMessageId = await db
@@ -248,7 +288,6 @@ public class ChatController(
 			.Where(m => m.ChatChannelId == channelId)
 			.MaxAsync(m => (long?)m.Id, ct);
 
-		int? currentUserId = TryGetCurrentUserId();
 		long? lastReadId = currentUserId.HasValue
 			? memberships.FirstOrDefault(m => m.UserId == currentUserId.Value)?.LastReadId
 			: null;
