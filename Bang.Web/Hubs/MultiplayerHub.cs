@@ -10,6 +10,7 @@ using osu.Game.Online.Matchmaking;
 using osu.Game.Online.Matchmaking.Requests;
 using osu.Game.Online.Matchmaking.Responses;
 using osu.Game.Online.Multiplayer;
+using osu.Game.Online.Multiplayer.Countdown;
 using osu.Game.Online.Multiplayer.MatchTypes.RankedPlay;
 using osu.Game.Online.RankedPlay;
 using osu.Game.Online.Rooms;
@@ -17,7 +18,7 @@ using osu.Game.Online.Rooms;
 namespace Bang.Web.Hubs;
 
 [Authorize]
-public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangDbContext db)
+public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangDbContext db, IHubContext<MultiplayerHub, IMultiplayerClient> hubContext)
 	: Hub<IMultiplayerClient>,
 		IMultiplayerServer,
 		IMatchmakingServer,
@@ -423,9 +424,125 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangD
 		}
 	}
 
-	public Task SendMatchRequest(MatchUserRequest request)
+	public async Task SendMatchRequest(MatchUserRequest request)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+
+			switch (request)
+			{
+				case StartMatchCountdownRequest startCountdown:
+					if (entry.Room.Host?.UserID != userId)
+						throw new InvalidStateException("Only the host can start the countdown");
+
+					if (entry.Room.State != MultiplayerRoomState.Open)
+						throw new InvalidStateException("Countdown can't be started in the current state");
+
+					var multiCountdown = new MatchStartCountdown();
+					multiCountdown.ID = entry.NextCountdownId();
+					multiCountdown.TimeRemaining = startCountdown.Duration;
+
+					entry.CountdownCancellationTokenSource?.Cancel();
+					entry.CountdownCancellationTokenSource?.Dispose();
+
+					var cancellationTokenSource = new CancellationTokenSource();
+					entry.CountdownCancellationTokenSource = cancellationTokenSource;
+
+					Task.Run(async () =>
+					{
+						try
+						{
+							await Task.Delay(startCountdown.Duration, cancellationTokenSource.Token);
+						}
+						catch (OperationCanceledException)
+						{
+							return;
+						}
+
+						await entry.Lock.WaitAsync();
+						try
+						{
+							if (entry.Room.State != MultiplayerRoomState.Open)
+								return;
+
+							entry.Room.ActiveCountdowns.Remove(multiCountdown);
+							await hubContext.Clients.Group($"room:{entry.Room.RoomID}")
+								.MatchEvent(new CountdownStoppedEvent(multiCountdown.ID));
+
+							entry.Room.State = MultiplayerRoomState.WaitingForLoad;
+							await hubContext.Clients.Group($"room:{entry.Room.RoomID}")
+								.RoomStateChanged(MultiplayerRoomState.WaitingForLoad);
+
+							foreach (var user in entry.Room.Users)
+							{
+								bool isReady =
+									user.State == MultiplayerUserState.Ready
+									|| (
+										user.UserID == entry.Room.Host?.UserID
+										&& user.State == MultiplayerUserState.Idle
+									);
+
+								user.VotedToSkipIntro = false;
+								if (!isReady || user.BeatmapAvailability.State != DownloadState.LocallyAvailable)
+									continue;
+
+								user.State = MultiplayerUserState.WaitingForLoad;
+								await hubContext.Clients.Group($"room:{entry.Room.RoomID}")
+									.UserStateChanged(user.UserID, MultiplayerUserState.WaitingForLoad);
+							}
+
+							await hubContext.Clients.Group($"room:{entry.Room.RoomID}").LoadRequested();
+						}
+						finally
+						{
+							entry.Lock.Release();
+						}
+
+					});
+
+					entry.Room.ActiveCountdowns.Clear();
+					entry.Room.ActiveCountdowns.Add(multiCountdown);
+
+					await Clients.Group($"room:{entry.Room.RoomID}")
+						.MatchEvent(new CountdownStartedEvent(multiCountdown));
+					break;
+
+				case StopCountdownRequest stopCountdown:
+					if (entry.Room.Host?.UserID != userId)
+						throw new InvalidStateException("Only the host can stop the countdown");
+
+					entry.CountdownCancellationTokenSource?.Cancel();
+					entry.CountdownCancellationTokenSource?.Dispose();
+					entry.CountdownCancellationTokenSource = null;
+
+
+					var countdownToStop = entry.Room.ActiveCountdowns.FirstOrDefault(c => c.ID == stopCountdown.ID);
+					if (countdownToStop is null)
+						throw new InvalidStateException("Countdown not found");
+
+					entry.Room.ActiveCountdowns.Remove(countdownToStop);
+					await Clients.Group($"room:{entry.Room.RoomID}")
+						.MatchEvent(new CountdownStoppedEvent(stopCountdown.ID));
+					break;
+			}
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
 	}
 
 	public async Task StartMatch()
