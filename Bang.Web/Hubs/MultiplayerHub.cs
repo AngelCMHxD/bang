@@ -160,7 +160,7 @@ public class MultiplayerHub(
 
 			await db
 				.ChatChannelUsers.Where(cu =>
-					cu.UserId == userId && cu.ChannelId == entry.Room.ChannelID
+					cu.UserId == targetUserId && cu.ChannelId == entry.Room.ChannelID
 				)
 				.ExecuteDeleteAsync();
 
@@ -202,7 +202,7 @@ public class MultiplayerHub(
 				await Clients.Group($"room:{entry.Room.RoomID}").SettingsChanged(settings);
 				return;
 			}
-			
+
 			if (settings.MatchType == MatchType.TeamVersus)
 			{
 				entry.Room.MatchState = TeamVersusRoomState.CreateDefault();
