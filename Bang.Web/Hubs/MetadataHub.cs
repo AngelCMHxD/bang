@@ -14,7 +14,8 @@ namespace Bang.Web.Hubs;
 public class MetadataHub(
 	PlayerStatusService playerStatusService,
 	BangDbContext db,
-	MultiplayerRoomService multiplayerRoomService
+	MultiplayerRoomService multiplayerRoomService,
+	DailyChallengeService dailyChallengeService
 ) : Hub<IMetadataClient>, IMetadataServer
 {
 	private int CurrentUserId => int.Parse(Context.UserIdentifier!);
@@ -63,6 +64,17 @@ public class MetadataHub(
 		}
 
 		await SendFriendPresencesAsync();
+
+		var roomEntry = await dailyChallengeService.GetCurrentChallengeAsync(
+			Context.ConnectionAborted
+		);
+
+		if (roomEntry is not null)
+		{
+			await Clients.Caller.DailyChallengeUpdated(
+				new DailyChallengeInfo() { RoomID = roomEntry.Room.RoomID }
+			);
+		}
 	}
 
 	public Task<BeatmapUpdates> GetChangesSince(int queueId) =>

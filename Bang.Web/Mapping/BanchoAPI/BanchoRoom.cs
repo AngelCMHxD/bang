@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Bang.Database.Entities;
 using Bang.Web.Services;
+using osu.Game.Online.API;
 using osu.Game.Online.Multiplayer;
 using osu.Game.Online.Rooms;
 
@@ -60,10 +61,11 @@ public class BanchoRoom
 		{
 			Id = room.RoomID,
 			Name = room.Settings.Name,
-			Category = "normal",
+			Category = entry.Category,
 			Type = room.Settings.MatchType switch
 			{
 				osu.Game.Online.Rooms.MatchType.TeamVersus => "team_versus",
+				osu.Game.Online.Rooms.MatchType.Playlists => "playlists",
 				_ => "head_to_head",
 			},
 			QueueMode = room.Settings.QueueMode switch
@@ -82,7 +84,7 @@ public class BanchoRoom
 			Playlist = playlist,
 			CurrentPlaylistItem = currentItem,
 			StartsAt = entry.CreateAt,
-			EndsAt = null,
+			EndsAt = entry.EndsAt,
 		};
 	}
 }
@@ -94,6 +96,8 @@ public class BanchoPlaylistItem
 	public int RulesetId { get; set; }
 	public int OwnerId { get; set; }
 	public bool Expired { get; set; }
+	public APIMod[] RequiredMods { get; set; } = [];
+	public APIMod[] AllowedMods { get; set; } = [];
 
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public BanchoBeatmap? Beatmap { get; set; }
@@ -109,6 +113,8 @@ public class BanchoPlaylistItem
 			RulesetId = item.RulesetID,
 			OwnerId = item.OwnerID,
 			Expired = item.Expired,
+			RequiredMods = item.RequiredMods.ToArray(),
+			AllowedMods = item.AllowedMods.ToArray(),
 			Beatmap = beatmaps.TryGetValue(item.BeatmapID, out var map)
 				? BanchoBeatmap.FromEntity(map, includeSet: true)
 				: null,

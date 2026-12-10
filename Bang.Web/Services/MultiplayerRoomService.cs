@@ -11,7 +11,9 @@ public class RoomEntry(MultiplayerRoom room, string password)
 	public MultiplayerRoom Room { get; set; } = room;
 	public ConcurrentDictionary<long, List<long>> PlaylistScores { get; set; } = new();
 	public string Password { get; set; } = password;
-	public DateTimeOffset CreateAt { get; } = DateTimeOffset.UtcNow;
+	public string Category { get; set; } = "normal";
+	public DateTimeOffset CreateAt { get; set; } = DateTimeOffset.UtcNow;
+	public DateTimeOffset? EndsAt { get; set; }
 	public CancellationTokenSource? CountdownCancellationTokenSource { get; set; }
 	public SemaphoreSlim Lock { get; } = new(1, 1);
 

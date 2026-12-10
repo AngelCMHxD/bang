@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using osu.Game.Online.Metadata;
+using osu.Game.Online.Multiplayer;
 
 namespace Bang.Web.Controllers;
 
@@ -19,16 +20,32 @@ public class RoomController(
 	MultiplayerRoomService multiplayerRoomService,
 	BangDbContext db,
 	ScoreSubmissionService scoreSubmissionService,
-	IHubContext<MetadataHub, IMetadataClient> metadataHub
+	IHubContext<MetadataHub, IMetadataClient> metadataHub,
+	DailyChallengeService dailyChallengeService
 ) : ControllerBase
 {
 	private ContentResult BanchoJsonResult<T>(T value) =>
 		Content(JsonSerializer.Serialize(value, BanchoJson.Options), "application/json");
 
 	[HttpGet]
-	public async Task<IActionResult> GetRooms(CancellationToken ct)
+	public async Task<IActionResult> GetRooms([FromQuery] string? category, CancellationToken ct)
 	{
+		if (
+			category is not null
+			&& category.Equals("daily_challenge", StringComparison.OrdinalIgnoreCase)
+		)
+		{
+			var roomEntry = await dailyChallengeService.GetCurrentChallengeAsync(ct);
+
+			if (roomEntry is null)
+				return NotFound(new { error = "No active daily challenge" });
+
+			var dailyMapped = await MapRoomsAsync([roomEntry], ct);
+			return BanchoJsonResult(dailyMapped);
+		}
+
 		var rooms = multiplayerRoomService.GetAllRooms();
+		rooms = rooms.Where(r => r.Category != "daily_challenge").ToList();
 		var mapped = await MapRoomsAsync(rooms, ct);
 		return BanchoJsonResult(mapped);
 	}
@@ -232,6 +249,63 @@ public class RoomController(
 				UserScore = mappedUserScore,
 			}
 		);
+	}
+
+	[Authorize]
+	[HttpPut("{roomId:long}/users/{userId:int}")]
+	public async Task<IActionResult> JoinRoom(long roomId, int userId, CancellationToken ct)
+	{
+		var currentUserId = GetCurrentUserId();
+
+		if (userId != currentUserId)
+			return Forbid();
+
+		var entry = multiplayerRoomService.GetRoomById(roomId);
+
+		if (entry is null)
+			return NotFound();
+
+		await entry.Lock.WaitAsync();
+		try
+		{
+			if (entry.Room.Users.Any(u => u.UserID == userId))
+				return Ok();
+
+			var newMultiUser = new MultiplayerRoomUser(userId);
+			entry.Room.Users.Add(newMultiUser);
+
+			var userIds = entry.Room.Users.Select(u => u.UserID).ToList();
+			var beatmapIds = entry.Room.Playlist.Select(p => p.BeatmapID).ToList();
+
+			var users = await db
+				.Users.AsNoTracking()
+				.Where(u => userIds.Contains(u.Id))
+				.ToDictionaryAsync(u => u.Id, ct);
+
+			var beatmaps = await db
+				.Beatmaps.AsNoTracking()
+				.Include(b => b.Beatmapset)
+				.Where(b => beatmapIds.Contains(b.Id))
+				.ToDictionaryAsync(b => b.Id, ct);
+
+			return BanchoJsonResult(BanchoRoom.FromEntry(entry, users, beatmaps));
+		}
+		finally
+		{
+			entry.Lock.Release();
+		}
+	}
+
+	[Authorize]
+	[HttpDelete("{roomId:long}/users/{userId:int}")]
+	public IActionResult LeaveRoom(long roomId, int userId, CancellationToken ct)
+	{
+		var currentUserId = GetCurrentUserId();
+
+		if (userId != currentUserId)
+			return Forbid();
+
+		return NoContent();
 	}
 
 	private int GetCurrentUserId()

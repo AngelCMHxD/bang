@@ -40,6 +40,7 @@ builder.Services.AddSingleton<SpectatorStateService>();
 builder.Services.AddSingleton<NotificationWebSocketService>();
 builder.Services.AddSingleton<MultiplayerRoomService>();
 builder.Services.AddSingleton<PlayerStatusService>();
+builder.Services.AddSingleton<DailyChallengeService>();
 
 builder.Services.AddTransient<OsuApiAuthHandler>();
 builder
