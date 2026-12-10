@@ -234,7 +234,11 @@ public class RoomController(
 			.ToListAsync(ct);
 
 		if (roomEntry.Room.Settings.MatchType == osu.Game.Online.Rooms.MatchType.Playlists)
-			scores = scores.Where(s => s.Passed).GroupBy(s => s.UserId).Select(g => g.First()).ToList();
+			scores = scores
+				.Where(s => s.Passed)
+				.GroupBy(s => s.UserId)
+				.Select(g => g.First())
+				.ToList();
 
 		var userId = User.Identity?.IsAuthenticated == true ? GetCurrentUserId() : -1;
 		var userScore = scores.FirstOrDefault(s => s.UserId == userId);
