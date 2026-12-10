@@ -12,8 +12,10 @@ using osu.Game.Online.Matchmaking.Responses;
 using osu.Game.Online.Multiplayer;
 using osu.Game.Online.Multiplayer.Countdown;
 using osu.Game.Online.Multiplayer.MatchTypes.RankedPlay;
+using osu.Game.Online.Multiplayer.MatchTypes.TeamVersus;
 using osu.Game.Online.RankedPlay;
 using osu.Game.Online.Rooms;
+using MatchType = osu.Game.Online.Rooms.MatchType;
 
 namespace Bang.Web.Hubs;
 
@@ -190,8 +192,50 @@ public class MultiplayerHub(
 			if (entry.Room.Host?.UserID != userId)
 				throw new InvalidStateException("Only the host can change room settings");
 
+			var oldSettings = entry.Room.Settings;
+
 			settings.PlaylistItemId = entry.Room.Settings.PlaylistItemId;
 			entry.Room.Settings = settings;
+
+			if (oldSettings.MatchType == settings.MatchType)
+			{
+				await Clients.Group($"room:{entry.Room.RoomID}").SettingsChanged(settings);
+				return;
+			}
+			
+			if (settings.MatchType == MatchType.TeamVersus)
+			{
+				entry.Room.MatchState = TeamVersusRoomState.CreateDefault();
+
+				await Clients
+					.Group($"room:{entry.Room.RoomID}")
+					.MatchRoomStateChanged(entry.Room.MatchState);
+
+				var alternate = false;
+				foreach (var user in entry.Room.Users)
+				{
+					user.MatchState = new TeamVersusUserState { TeamID = alternate ? 0 : 1 };
+
+					await Clients
+						.Group($"room:{entry.Room.RoomID}")
+						.MatchUserStateChanged(user.UserID, user.MatchState);
+					alternate = !alternate;
+				}
+			}
+			else if (settings.MatchType == MatchType.HeadToHead)
+			{
+				entry.Room.MatchState = null;
+
+				await Clients.Group($"room:{entry.Room.RoomID}").MatchRoomStateChanged(null);
+
+				foreach (var user in entry.Room.Users)
+				{
+					user.MatchState = null;
+					await Clients
+						.Group($"room:{entry.Room.RoomID}")
+						.MatchUserStateChanged(user.UserID, null);
+				}
+			}
 
 			await Clients.Group($"room:{entry.Room.RoomID}").SettingsChanged(settings);
 		}
@@ -533,6 +577,31 @@ public class MultiplayerHub(
 							}
 						);
 
+					break;
+
+				case ChangeTeamRequest changeTeam:
+					var allowed =
+						entry.Room is
+						{
+							State: MultiplayerRoomState.Open,
+							Settings.MatchType: MatchType.TeamVersus
+						};
+
+					if (!allowed)
+						throw new InvalidStateException(
+							"Changing teams is not allowed in the current state"
+						);
+
+					var user = entry.Room.Users.FirstOrDefault(u => u.UserID == userId);
+
+					if (user is null)
+						throw new InvalidStateException("User is not in the room");
+
+					user.MatchState = new TeamVersusUserState() { TeamID = changeTeam.TeamID };
+
+					await Clients
+						.Group($"room:{entry.Room.RoomID}")
+						.MatchUserStateChanged(userId, user.MatchState);
 					break;
 			}
 		}
@@ -974,6 +1043,12 @@ public class MultiplayerHub(
 
 		await db.SaveChangesAsync();
 
+		if (room.Settings.MatchType == MatchType.TeamVersus)
+		{
+			multiplayerRoom.MatchState = TeamVersusRoomState.CreateDefault();
+			host.MatchState = new TeamVersusUserState { TeamID = 0 };
+		}
+
 		multiplayerRoomService.TryAddRoom(newRoom);
 
 		await Groups.AddToGroupAsync(Context.ConnectionId, $"room:{newRoom.Room.RoomID}");
@@ -1009,6 +1084,22 @@ public class MultiplayerHub(
 			else
 			{
 				var user = new MultiplayerRoomUser(userId);
+
+				if (entry.Room.Settings.MatchType == MatchType.TeamVersus)
+				{
+					var team0Count = entry.Room.Users.Count(u =>
+						u.MatchState is TeamVersusUserState { TeamID: 0 }
+					);
+					var team1Count = entry.Room.Users.Count(u =>
+						u.MatchState is TeamVersusUserState { TeamID: 1 }
+					);
+
+					user.MatchState =
+						team0Count <= team1Count
+							? new TeamVersusUserState { TeamID = 0 }
+							: new TeamVersusUserState { TeamID = 1 };
+				}
+
 				entry.Room.Users.Add(user);
 
 				multiplayerRoomService.TrackUser(userId, entry.Room.RoomID);
