@@ -563,8 +563,8 @@ public class MultiplayerHub(
 					break;
 
 				case RollRequest rollRequest:
-					var maxRoll = (int)Math.Min(rollRequest.Max ?? 100, 100);
-					int result = new Random().Next(1, maxRoll + 1);
+					var maxRoll = Math.Clamp((int)(rollRequest.Max ?? 100), 2, 100);
+					int result = Random.Shared.Next(1, maxRoll + 1);
 
 					await Clients
 						.Group($"room:{entry.Room.RoomID}")
