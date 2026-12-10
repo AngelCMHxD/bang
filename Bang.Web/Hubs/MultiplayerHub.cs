@@ -760,9 +760,41 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangD
 		}
 	}
 
-	public Task InvitePlayer(int userId)
+	public async Task InvitePlayer(int targetUserId)
 	{
-		throw new NotImplementedException();
+		var userId = int.Parse(Context.UserIdentifier!);
+
+		if (userId == targetUserId) // if you somehow manage to do it, you deserve the exception D:<
+			throw new InvalidStateException("Cannot invite yourself");
+
+		var roomId = multiplayerRoomService.GetUserRoomId(userId);
+
+		if (roomId is null)
+			throw new InvalidStateException("User is not in a room");
+
+		var entry = multiplayerRoomService.GetRoomById(roomId.Value);
+
+		if (entry is null)
+			throw new InvalidStateException("Room not found");
+
+		if (entry.Room.Users.Any(u => u.UserID == targetUserId))
+			throw new InvalidStateException("Target user is already in the room");
+
+		var isBlocked = db.Relationships.Any(r =>
+			(r.UserId == userId && r.TargetId == targetUserId && r.Type == RelationshipType.Block)
+			|| (
+				r.UserId == targetUserId && r.TargetId == userId && r.Type == RelationshipType.Block
+			)
+		);
+
+		if (isBlocked)
+			throw new InvalidStateException(
+				"Cannot invite a user who has blocked you or whom you have blocked"
+			);
+
+		await Clients
+			.Users(targetUserId.ToString())
+			.Invited(userId, entry.Room.RoomID, entry.Room.Settings.Password);
 	}
 
 	public async Task<MultiplayerRoom> CreateRoom(MultiplayerRoom room)
