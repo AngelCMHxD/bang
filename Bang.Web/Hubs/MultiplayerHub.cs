@@ -18,11 +18,11 @@ using osu.Game.Online.Rooms;
 namespace Bang.Web.Hubs;
 
 [Authorize]
-public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangDbContext db, IHubContext<MultiplayerHub, IMultiplayerClient> hubContext)
-	: Hub<IMultiplayerClient>,
-		IMultiplayerServer,
-		IMatchmakingServer,
-		IRankedPlayServer
+public class MultiplayerHub(
+	MultiplayerRoomService multiplayerRoomService,
+	BangDbContext db,
+	IHubContext<MultiplayerHub, IMultiplayerClient> hubContext
+) : Hub<IMultiplayerClient>, IMultiplayerServer, IMatchmakingServer, IRankedPlayServer
 {
 	public async Task LeaveRoom()
 	{
@@ -441,7 +441,6 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangD
 		await entry.Lock.WaitAsync();
 		try
 		{
-
 			switch (request)
 			{
 				case StartMatchCountdownRequest startCountdown:
@@ -449,7 +448,9 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangD
 						throw new InvalidStateException("Only the host can start the countdown");
 
 					if (entry.Room.State != MultiplayerRoomState.Open)
-						throw new InvalidStateException("Countdown can't be started in the current state");
+						throw new InvalidStateException(
+							"Countdown can't be started in the current state"
+						);
 
 					var multiCountdown = new MatchStartCountdown();
 					multiCountdown.ID = entry.NextCountdownId();
@@ -465,7 +466,10 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangD
 					{
 						try
 						{
-							await Task.Delay(startCountdown.Duration, cancellationTokenSource.Token);
+							await Task.Delay(
+								startCountdown.Duration,
+								cancellationTokenSource.Token
+							);
 						}
 						catch (OperationCanceledException)
 						{
@@ -484,13 +488,13 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangD
 						{
 							entry.Lock.Release();
 						}
-
 					});
 
 					entry.Room.ActiveCountdowns.Clear();
 					entry.Room.ActiveCountdowns.Add(multiCountdown);
 
-					await Clients.Group($"room:{entry.Room.RoomID}")
+					await Clients
+						.Group($"room:{entry.Room.RoomID}")
 						.MatchEvent(new CountdownStartedEvent(multiCountdown));
 					break;
 
@@ -502,13 +506,15 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangD
 					entry.CountdownCancellationTokenSource?.Dispose();
 					entry.CountdownCancellationTokenSource = null;
 
-
-					var countdownToStop = entry.Room.ActiveCountdowns.FirstOrDefault(c => c.ID == stopCountdown.ID);
+					var countdownToStop = entry.Room.ActiveCountdowns.FirstOrDefault(c =>
+						c.ID == stopCountdown.ID
+					);
 					if (countdownToStop is null)
 						throw new InvalidStateException("Countdown not found");
 
 					entry.Room.ActiveCountdowns.Remove(countdownToStop);
-					await Clients.Group($"room:{entry.Room.RoomID}")
+					await Clients
+						.Group($"room:{entry.Room.RoomID}")
 						.MatchEvent(new CountdownStoppedEvent(stopCountdown.ID));
 					break;
 			}

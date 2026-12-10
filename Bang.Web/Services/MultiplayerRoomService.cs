@@ -16,6 +16,7 @@ public class RoomEntry(MultiplayerRoom room, string password)
 	public SemaphoreSlim Lock { get; } = new(1, 1);
 
 	public long NextPlaylistItemId() => Interlocked.Increment(ref _nextPlaylistItemId);
+
 	public int NextCountdownId() => Interlocked.Increment(ref _nextCountdownId);
 
 	public void AddPlaylistScore(long playlistItemId, long scoreId)
