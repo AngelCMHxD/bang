@@ -185,7 +185,7 @@ public class RoomController(
 			}
 		);
 
-		if (savedScoreId.HasValue && req is not null)
+		if (savedScoreId.HasValue && req is { Passed: true })
 		{
 			await metadataHub
 				.Clients.Group($"multiplayer-room:{roomId}")
