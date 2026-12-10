@@ -1,6 +1,9 @@
+using Bang.Database;
+using Bang.Database.Entities;
 using Bang.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using osu.Game.Online;
 using osu.Game.Online.API;
 using osu.Game.Online.Matchmaking;
@@ -14,7 +17,7 @@ using osu.Game.Online.Rooms;
 namespace Bang.Web.Hubs;
 
 [Authorize]
-public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
+public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService, BangDbContext db)
 	: Hub<IMultiplayerClient>,
 		IMultiplayerServer,
 		IMatchmakingServer,
@@ -52,7 +55,16 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 			await Clients.OthersInGroup($"room:{entry.Room.RoomID}").UserLeft(user);
 
 			if (entry.Room.Users.Count == 0)
-				multiplayerRoomService.TryRemoveRoom(entry.Room.RoomID);
+			{
+				var success = multiplayerRoomService.TryRemoveRoom(entry.Room.RoomID);
+
+				if (success)
+				{
+					await db
+						.ChatChannels.Where(c => c.Id == entry.Room.ChannelID)
+						.ExecuteDeleteAsync();
+				}
+			}
 			else if (entry.Room.Host != null && entry.Room.Host.UserID == userId)
 			{
 				var newHost = entry.Room.Users.First();
@@ -61,6 +73,12 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 					.OthersInGroup($"room:{entry.Room.RoomID}")
 					.HostChanged(newHost.UserID);
 			}
+
+			await db
+				.ChatChannelUsers.Where(cu =>
+					cu.UserId == userId && cu.ChannelId == entry.Room.ChannelID
+				)
+				.ExecuteDeleteAsync();
 
 			await CheckMatchFinished(entry);
 		}
@@ -136,6 +154,12 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 			var kickedUser = entry.Room.Users.First(u => u.UserID == targetUserId);
 			entry.Room.Users.Remove(kickedUser);
 			multiplayerRoomService.UntrackUser(targetUserId);
+
+			await db
+				.ChatChannelUsers.Where(cu =>
+					cu.UserId == userId && cu.ChannelId == entry.Room.ChannelID
+				)
+				.ExecuteDeleteAsync();
 
 			await Clients.Group($"room:{entry.Room.RoomID}").UserKicked(kickedUser);
 		}
@@ -767,6 +791,26 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 		newRoom.Room.Users.Add(host);
 		newRoom.Room.Host = host;
 
+		var chatChannel = new ChatChannel
+		{
+			Name = $"#mp_{newRoom.Room.RoomID}",
+			Description = room.Settings.Name,
+			Type = ChatChannelType.Multiplayer,
+		};
+		db.ChatChannels.Add(chatChannel);
+
+		await db.SaveChangesAsync();
+
+		var channelId = db.ChatChannels.FirstOrDefault(c => c.Name == chatChannel.Name)?.Id;
+
+		newRoom.Room.ChannelID = channelId ?? -1;
+
+		db.ChatChannelUsers.Add(
+			new ChatChannelUser { ChannelId = newRoom.Room.ChannelID, UserId = userId }
+		);
+
+		await db.SaveChangesAsync();
+
 		multiplayerRoomService.TryAddRoom(newRoom);
 
 		await Groups.AddToGroupAsync(Context.ConnectionId, $"room:{newRoom.Room.RoomID}");
@@ -808,6 +852,26 @@ public class MultiplayerHub(MultiplayerRoomService multiplayerRoomService)
 
 				await Groups.AddToGroupAsync(Context.ConnectionId, $"room:{entry.Room.RoomID}");
 				await Clients.OthersInGroup($"room:{entry.Room.RoomID}").UserJoined(user);
+			}
+
+			var chatChannel = await db.ChatChannels.FirstOrDefaultAsync(c =>
+				c.Id == entry.Room.ChannelID
+			);
+
+			if (chatChannel is not null)
+			{
+				var chatChannelUser = await db.ChatChannelUsers.FirstOrDefaultAsync(c =>
+					c.ChannelId == chatChannel.Id && c.UserId == userId
+				);
+
+				if (chatChannelUser is null)
+				{
+					db.ChatChannelUsers.Add(
+						new ChatChannelUser { ChannelId = chatChannel.Id, UserId = userId }
+					);
+
+					await db.SaveChangesAsync();
+				}
 			}
 
 			return entry.Room;
