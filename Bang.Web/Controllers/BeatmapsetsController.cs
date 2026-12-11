@@ -103,4 +103,30 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
 
 		return beatmapset;
 	}
+
+	[HttpGet("lookup")]
+	public async Task<IActionResult> LookupBeatmapset(
+		[FromQuery(Name = "beatmap_id")] int? beatmapId,
+		CancellationToken ct
+	)
+	{
+		if (beatmapId is null)
+			return NotFound();
+
+		var beatmapset = await db
+			.BeatmapSets.Include(s => s.Beatmaps)
+			.FirstOrDefaultAsync(s => s.Beatmaps.Any(b => b.Id == beatmapId), ct);
+
+		beatmapset ??= await FetchBeatmapset(beatmapId ?? 0, ct);
+
+		if (beatmapset == null)
+			return NotFound();
+
+		var banchoBeatmapset = BanchoBeatmapSet.FromEntity(beatmapset);
+
+		return Content(
+			JsonSerializer.Serialize(banchoBeatmapset, BanchoJson.Options),
+			"application/json"
+		);
+	}
 }
