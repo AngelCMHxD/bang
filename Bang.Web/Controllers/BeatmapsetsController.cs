@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Bang.Database;
 using Bang.Database.Entities;
 using Bang.Web.Mapping.BanchoAPI;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -13,6 +15,18 @@ namespace Bang.Web.Controllers;
 public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory, IMemoryCache cache)
 	: ControllerBase
 {
+	private int GetCurrentUserId()
+	{
+		var id = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub")!;
+		return int.Parse(id);
+	}
+
+	private int? TryGetCurrentUserId()
+	{
+		var id = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+		return int.TryParse(id, out int parsed) ? parsed : null;
+	}
+
 	[HttpGet("search")]
 	public async Task<IActionResult> SearchBeatmapsets(CancellationToken ct)
 	{
@@ -49,7 +63,26 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
 		if (beatmapset == null)
 			return NotFound();
 
-		var banchoBeatmapset = BanchoBeatmapSet.FromEntity(beatmapset);
+		var userId = TryGetCurrentUserId();
+		var hasFavourited = false;
+
+		if (userId.HasValue)
+		{
+			hasFavourited = await db.UserFavouriteBeatmapSets.AnyAsync(
+				f => f.BeatmapSetId == id && f.UserId == userId.Value,
+				ct
+			);
+		}
+
+		beatmapset.FavouriteCount += await db.UserFavouriteBeatmapSets.CountAsync(
+			f => f.BeatmapSetId == beatmapset.Id,
+			ct
+		);
+
+		var banchoBeatmapset = BanchoBeatmapSet.FromEntity(
+			beatmapset,
+			hasFavourited: hasFavourited
+		);
 
 		return Content(
 			JsonSerializer.Serialize(banchoBeatmapset, BanchoJson.Options),
@@ -128,11 +161,86 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
 		if (beatmapset == null)
 			return NotFound();
 
-		var banchoBeatmapset = BanchoBeatmapSet.FromEntity(beatmapset);
+		var userId = TryGetCurrentUserId();
+		var hasFavourited = false;
+
+		if (userId.HasValue)
+		{
+			hasFavourited = await db.UserFavouriteBeatmapSets.AnyAsync(
+				f => f.BeatmapSetId == beatmapset.Id && f.UserId == userId.Value,
+				ct
+			);
+		}
+
+		beatmapset.FavouriteCount += await db.UserFavouriteBeatmapSets.CountAsync(
+			f => f.BeatmapSetId == beatmapset.Id,
+			ct
+		);
+
+		var banchoBeatmapset = BanchoBeatmapSet.FromEntity(
+			beatmapset,
+			hasFavourited: hasFavourited
+		);
 
 		return Content(
 			JsonSerializer.Serialize(banchoBeatmapset, BanchoJson.Options),
 			"application/json"
 		);
+	}
+
+	[Authorize]
+	[HttpPost("{id:int}/favourites")]
+	public async Task<IActionResult> FavouriteBeatmapset(
+		[FromForm] string action,
+		int id,
+		CancellationToken ct
+	)
+	{
+		var beatmapset = await db.BeatmapSets.FirstOrDefaultAsync(s => s.Id == id, ct)
+			?? await FetchBeatmapset(id, ct);
+
+		if (beatmapset is null)
+			return NotFound();
+
+		var userId = GetCurrentUserId();
+
+		if (action == "favourite")
+		{
+			var userFavourite = new UserFavouriteBeatmapSet()
+			{
+				BeatmapSetId = id,
+				UserId = userId,
+			};
+
+			var exists = await db.UserFavouriteBeatmapSets.AnyAsync(
+				f => f.BeatmapSetId == id && f.UserId == userId,
+				ct
+			);
+
+			if (exists)
+				return Ok();
+
+			await db.UserFavouriteBeatmapSets.AddAsync(userFavourite, ct);
+			await db.SaveChangesAsync(ct);
+		}
+		else if (action == "unfavourite")
+		{
+			var userFavourite = await db.UserFavouriteBeatmapSets.FirstOrDefaultAsync(
+				f => f.BeatmapSetId == id && f.UserId == userId,
+				ct
+			);
+
+			if (userFavourite is not null)
+			{
+				db.UserFavouriteBeatmapSets.Remove(userFavourite);
+				await db.SaveChangesAsync(ct);
+			}
+		}
+		else
+		{
+			return BadRequest(new { error = "Invalid action" });
+		}
+
+		return Ok();
 	}
 }

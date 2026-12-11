@@ -27,6 +27,7 @@ public class BanchoBeatmapSet
 	public float? Bpm { get; set; }
 	public int Offset { get; set; }
 	public int FavouriteCount { get; set; }
+	public bool HasFavourited { get; set; }
 	public int PlayCount { get; set; }
 	public float Rating { get; set; }
 	public string PreviewUrl { get; set; } = string.Empty;
@@ -120,7 +121,11 @@ public class BanchoBeatmapSet
 
 	public string Status { get; set; } = string.Empty;
 
-	public static BanchoBeatmapSet FromEntity(BeatmapSet set, bool includeBeatmaps = true) =>
+	public static BanchoBeatmapSet FromEntity(
+		BeatmapSet set,
+		bool includeBeatmaps = true,
+		bool hasFavourited = false
+	) =>
 		new()
 		{
 			Id = set.Id,
@@ -148,6 +153,7 @@ public class BanchoBeatmapSet
 			Bpm = set.Bpm,
 			Offset = set.Offset,
 			FavouriteCount = set.FavouriteCount,
+			HasFavourited = hasFavourited,
 			PlayCount = set.PlayCount,
 			Rating = set.Rating,
 			PreviewUrl = set.PreviewUrl,

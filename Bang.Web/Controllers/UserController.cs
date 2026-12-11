@@ -147,7 +147,27 @@ public class UsersController(
 	public IActionResult GetRecentActivity(int userId) => Ok(Array.Empty<object>());
 
 	[HttpGet("users/{userId:int}/beatmapsets/{type}")]
-	public IActionResult GetUserBeatmapsets(int userId, string type) => Ok(Array.Empty<object>());
+	public IActionResult GetUserBeatmapsets(int userId, string type)
+	{
+		if (type != "favourite" && type != "most_played") // most_played is not implemented yet, but it'll be soon (-ish?)
+			return Ok(Array.Empty<object>());
+
+		if (type == "favourite")
+		{
+			var favouriteBeatmapsets = db
+				.UserFavouriteBeatmapSets.AsNoTracking()
+				.Where(f => f.UserId == userId)
+				.Include(f => f.BeatmapSet)
+					.ThenInclude(b => b.Beatmaps)
+				.OrderByDescending(f => f.CreatedAt)
+				.Select(f => BanchoBeatmapSet.FromEntity(f.BeatmapSet, true, true))
+				.ToArray();
+
+			return BanchoJsonResult(favouriteBeatmapsets);
+		}
+
+		return Ok(Array.Empty<object>());
+	}
 
 	[HttpGet("users/{userId:int}/scores/{type}")]
 	public async Task<IActionResult> GetUserScores(
@@ -274,5 +294,21 @@ public class UsersController(
 			.Skip(offset)
 			.Take(limit)
 			.ToListAsync(ct);
+	}
+
+	[Authorize]
+	[HttpGet("me/beatmapset-favourites")]
+	public async Task<IActionResult> GetMyFavouriteBeatmapsets(CancellationToken ct)
+	{
+		int userId = GetCurrentUserId();
+
+		var favouriteBeatmapsets = await db
+			.UserFavouriteBeatmapSets.AsNoTracking()
+			.Where(f => f.UserId == userId)
+			.OrderByDescending(f => f.CreatedAt)
+			.Select(f => f.BeatmapSetId)
+			.ToListAsync(ct);
+
+		return BanchoJsonResult(new { BeatmapsetIds = favouriteBeatmapsets });
 	}
 }

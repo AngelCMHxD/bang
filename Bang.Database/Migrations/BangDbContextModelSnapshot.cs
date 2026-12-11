@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207045042_add uuid to messages";
+    public override string LastMigrationId => "20261211075534_add UserFavouriteBeatmapSet";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -616,6 +616,24 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Users");
             });
 
+        modelBuilder.Entity("Bang.Database.Entities.UserFavouriteBeatmapSet", b =>
+            {
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("BeatmapSetId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("UserId", "BeatmapSetId");
+
+                b.HasIndex("BeatmapSetId");
+
+                b.ToTable("UserFavouriteBeatmapSets");
+            });
+
         modelBuilder.Entity("Bang.Database.Entities.UserStatistic", b =>
             {
                 b.Property<int>("UserId")
@@ -776,6 +794,25 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Beatmap");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.UserFavouriteBeatmapSet", b =>
+            {
+                b.HasOne("Bang.Database.Entities.BeatmapSet", "BeatmapSet")
+                    .WithMany()
+                    .HasForeignKey("BeatmapSetId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Bang.Database.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("BeatmapSet");
 
                 b.Navigation("User");
             });
