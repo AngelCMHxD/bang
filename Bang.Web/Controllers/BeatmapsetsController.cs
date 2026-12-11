@@ -57,9 +57,15 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
 		);
 	}
 
-	private async Task<BeatmapSet?> FetchBeatmapset(int id, CancellationToken ct)
+	private async Task<BeatmapSet?> FetchBeatmapset(
+		int id,
+		CancellationToken ct,
+		bool isBeatmapId = false
+	)
 	{
-		if (cache.TryGetValue("beatmapset_" + id, out string? val))
+		var prefix = isBeatmapId ? "beatmap_" : "beatmapset_";
+
+		if (cache.TryGetValue(prefix + id, out string? val))
 			if (val == "not_found")
 				return null;
 
@@ -68,7 +74,7 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
 		{
 			HttpClient client = factory.CreateClient("osu");
 			response = await client.GetFromJsonAsync<BanchoBeatmapSet>(
-				$"beatmapsets/{id}",
+				isBeatmapId ? $"beatmapsets/lookup?beatmap_id={id}" : $"beatmapsets/{id}",
 				BanchoJson.Options,
 				cancellationToken: ct
 			);
@@ -77,13 +83,13 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
 		{
 			if (ex.StatusCode != System.Net.HttpStatusCode.NotFound)
 				throw;
-			cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
+			cache.Set($"{prefix}{id}", "not_found", TimeSpan.FromDays(1));
 			return null;
 		}
 
 		if (response == null)
 		{
-			cache.Set($"beatmapset_{id}", "not_found", TimeSpan.FromDays(1));
+			cache.Set($"{prefix}{id}", "not_found", TimeSpan.FromDays(1));
 			return null;
 		}
 
@@ -98,7 +104,7 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
 			db.ChangeTracker.Clear();
 			beatmapset = await db
 				.BeatmapSets.Include(s => s.Beatmaps)
-				.FirstAsync(s => s.Id == id, ct);
+				.FirstAsync(s => s.Id == response.Id, ct);
 		}
 
 		return beatmapset;
@@ -117,7 +123,7 @@ public class BeatmapsetsController(BangDbContext db, IHttpClientFactory factory,
 			.BeatmapSets.Include(s => s.Beatmaps)
 			.FirstOrDefaultAsync(s => s.Beatmaps.Any(b => b.Id == beatmapId), ct);
 
-		beatmapset ??= await FetchBeatmapset(beatmapId ?? 0, ct);
+		beatmapset ??= await FetchBeatmapset(beatmapId ?? 0, ct, true);
 
 		if (beatmapset == null)
 			return NotFound();
