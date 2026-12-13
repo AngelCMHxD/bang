@@ -166,6 +166,8 @@ public class UsersController(
 					.ThenInclude(b => b.Beatmaps)
 				.OrderByDescending(f => f.CreatedAt)
 				.Select(f => BanchoBeatmapSet.FromEntity(f.BeatmapSet, true, true))
+				.Skip(offset)
+				.Take(limit)
 				.ToArray();
 
 			return BanchoJsonResult(favouriteBeatmapsets);
