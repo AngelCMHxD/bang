@@ -147,9 +147,14 @@ public class UsersController(
 	public IActionResult GetRecentActivity(int userId) => Ok(Array.Empty<object>());
 
 	[HttpGet("users/{userId:int}/beatmapsets/{type}")]
-	public IActionResult GetUserBeatmapsets(int userId, string type)
+	public IActionResult GetUserBeatmapsets(
+		int userId,
+		string type,
+		[FromQuery] int limit = 5,
+		[FromQuery] int offset = 0
+	)
 	{
-		if (type != "favourite" && type != "most_played") // most_played is not implemented yet, but it'll be soon (-ish?)
+		if (type != "favourite" && type != "most_played")
 			return Ok(Array.Empty<object>());
 
 		if (type == "favourite")
@@ -164,6 +169,47 @@ public class UsersController(
 				.ToArray();
 
 			return BanchoJsonResult(favouriteBeatmapsets);
+		}
+
+		if (type == "most_played")
+		{
+			var mostPlayedBeatmapsets = db
+				.Scores.AsNoTracking()
+				.Where(s => s.UserId == userId)
+				.GroupBy(s => s.BeatmapId)
+				.Select(g => new { BeatmapId = g.Key, Count = g.Count() })
+				.OrderByDescending(x => x.Count)
+				.Skip(offset)
+				.Take(limit)
+				.ToArray();
+
+			var beatmapIds = mostPlayedBeatmapsets.Select(x => x.BeatmapId).ToArray();
+
+			var beatmaps = db
+				.Beatmaps.AsNoTracking()
+				.Where(b => beatmapIds.Contains(b.Id))
+				.Include(b => b.Beatmapset)
+				.ToList();
+
+			var response = mostPlayedBeatmapsets
+				.Select(x =>
+				{
+					var beatmap = beatmaps.FirstOrDefault(b => b.Id == x.BeatmapId);
+					if (beatmap is null)
+						return null;
+
+					return new
+					{
+						BeatmapId = beatmap.Id,
+						Count = x.Count,
+						Beatmap = BanchoBeatmap.FromEntity(beatmap, true),
+						Beatmapset = BanchoBeatmapSet.FromEntity(beatmap.Beatmapset, false),
+					};
+				})
+				.Where(x => x is not null)
+				.ToArray();
+
+			return BanchoJsonResult(response);
 		}
 
 		return Ok(Array.Empty<object>());
