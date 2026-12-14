@@ -38,6 +38,11 @@ public class BanchoUser
 	public BanchoKudosu Kudosu { get; set; } = new();
 	public BanchoUserPage Page { get; set; } = new();
 	public BanchoUserCover Cover { get; set; } = new();
+	public int FavouriteBeatmapsetCount { get; set; }
+	public int ScoresBestCount { get; set; }
+	public int ScoresFirstCount { get; set; }
+	public int ScoresRecentCount { get; set; }
+	public int BeatmapPlaycountsCount { get; set; }
 
 	public static int ParseRulesetId(string? ruleset) =>
 		ruleset switch
@@ -61,7 +66,12 @@ public class BanchoUser
 		User user,
 		int rulesetId = 0,
 		int? globalRank = null,
-		int? countryRank = null
+		int? countryRank = null,
+		int favouriteBeatmapsetCount = 0,
+		int scoresBestCount = 0,
+		int scoresFirstCount = 0,
+		int scoresRecentCount = 0,
+		int beatmapPlaycountsCount = 0
 	)
 	{
 		UserStatistic? stats = user.Statistics.FirstOrDefault(s => s.RulesetId == rulesetId);
@@ -80,6 +90,11 @@ public class BanchoUser
 			Statistics = stats is null
 				? new BanchoUserStatistics()
 				: BanchoUserStatistics.FromEntity(stats, globalRank, countryRank),
+			FavouriteBeatmapsetCount = favouriteBeatmapsetCount,
+			ScoresBestCount = scoresBestCount,
+			ScoresFirstCount = scoresFirstCount,
+			ScoresRecentCount = scoresRecentCount,
+			BeatmapPlaycountsCount = beatmapPlaycountsCount,
 		};
 	}
 }

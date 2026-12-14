@@ -61,7 +61,51 @@ public class UsersController(
 			}
 		}
 
-		return BanchoJsonResult(BanchoUser.FromEntity(user, rulesetId, globalRank, countryRank));
+		int favouriteBeatmapsetCount = await db.UserFavouriteBeatmapSets.CountAsync(
+			f => f.UserId == user.Id,
+			ct
+		);
+
+		int scoresBestCount = await db
+			.Scores.Where(s =>
+				s.UserId == user.Id
+				&& s.IsRanked
+				&& s.RulesetId == rulesetId
+				&& s.Passed
+				&& s.PP > 0
+			)
+			.GroupBy(s => s.BeatmapId)
+			.Take(200)
+			.CountAsync(ct);
+
+		int scoresFirstCount = (await GetFirstPlaceScoreIdsAsync(user.Id, rulesetId, ct)).Count;
+
+		int scoresRecentCount = await db
+			.Scores.Where(s =>
+				s.UserId == user.Id
+				&& s.RulesetId == rulesetId
+				&& s.EndedAt >= DateTimeOffset.UtcNow.AddDays(-1)
+			)
+			.CountAsync(ct);
+
+		int mostPlayedBeatmapsetCount = await db
+			.Scores.Where(s => s.UserId == user.Id)
+			.GroupBy(s => s.BeatmapId)
+			.CountAsync(ct);
+
+		return BanchoJsonResult(
+			BanchoUser.FromEntity(
+				user,
+				rulesetId,
+				globalRank,
+				countryRank,
+				favouriteBeatmapsetCount,
+				scoresBestCount,
+				scoresFirstCount,
+				scoresRecentCount,
+				mostPlayedBeatmapsetCount
+			)
+		);
 	}
 
 	[Authorize]
@@ -315,11 +359,9 @@ public class UsersController(
 			.ToListAsync(ct);
 	}
 
-	private Task<List<Score>> GetFirstPlaceScoresAsync(
+	private Task<List<long>> GetFirstPlaceScoreIdsAsync(
 		int userId,
 		int rulesetId,
-		int offset,
-		int limit,
 		CancellationToken ct
 	)
 	{
@@ -340,7 +382,20 @@ public class UsersController(
 			.Where(top => top.UserId == userId)
 			.Select(top => top.Id);
 
-		return ScoreDetails()
+		return firstPlaceIds.ToListAsync(ct);
+	}
+
+	private async Task<List<Score>> GetFirstPlaceScoresAsync(
+		int userId,
+		int rulesetId,
+		int offset,
+		int limit,
+		CancellationToken ct
+	)
+	{
+		var firstPlaceIds = await GetFirstPlaceScoreIdsAsync(userId, rulesetId, ct);
+
+		return await ScoreDetails()
 			.Where(s => firstPlaceIds.Contains(s.Id))
 			.OrderByDescending(s => s.EndedAt)
 			.ThenByDescending(s => s.Id)
