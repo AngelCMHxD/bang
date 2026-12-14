@@ -78,4 +78,18 @@ public class SpectatorHub(
 	{
 		await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"spectate:{userId}");
 	}
+
+	public override async Task OnDisconnectedAsync(Exception? exception)
+	{
+		var state = spectatorStateService.GetSpectatorState(CurrentUserId);
+		spectatorStateService.RemoveSpectatorState(CurrentUserId);
+
+		if (state is not null && state.State == SpectatedUserState.Playing)
+		{
+			state.State = SpectatedUserState.Quit;
+			await Clients.Groups($"spectate:{CurrentUserId}").UserFinishedPlaying(CurrentUserId, state);
+		}
+
+		await base.OnDisconnectedAsync(exception);
+	}
 }
