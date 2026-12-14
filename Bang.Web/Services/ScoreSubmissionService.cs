@@ -1,13 +1,16 @@
 using System.Text.Json;
 using Bang.Database;
 using Bang.Database.Entities;
+using Bang.Web.Hubs;
 using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
 using osu.Game.Beatmaps;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
+using osu.Game.Online.Spectator;
 using osu.Game.Replays;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Catch;
@@ -27,7 +30,8 @@ namespace Bang.Web.Services;
 public class ScoreSubmissionService(
 	BangDbContext db,
 	ScoringCalculatorService scoringCalculatorService,
-	ReplayBufferService replayBufferService
+	ReplayBufferService replayBufferService,
+	IHubContext<SpectatorHub, ISpectatorClient> hubContext
 )
 {
 	public async Task<IActionResult> SubmitScore(
@@ -167,6 +171,13 @@ public class ScoreSubmissionService(
 		score.User = user;
 
 		onScoreSaved?.Invoke(score.Id);
+
+		// this honestly feels so wrong... but it's probably how the official server does it ¯\_(ツ)_/¯
+		_ = Task.Run(async () =>
+		{
+			await Task.Delay(1000);
+			await hubContext.Clients.User(userId.ToString()).UserScoreProcessed(userId, score.Id);
+		});
 
 		return new ContentResult
 		{
