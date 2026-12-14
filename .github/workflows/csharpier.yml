@@ -28,6 +28,24 @@ jobs:
       - name: Format code with CSharpier
         run: csharpier format .
 
+      - name: Reopen closed (unmerged) PR if changes exist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            exit 0
+          fi
+
+          # Only reopen if there is no open PR and the latest closed PR was not merged
+          if [ -n "$(gh pr list --head csharpier/format --state open --json number --jq '.[0].number')" ]; then
+            exit 0
+          fi
+
+          PR_NUMBER=$(gh pr list --head csharpier/format --state closed --limit 1 --json number,mergedAt --jq 'if .[0] and .[0].mergedAt == null then .[0].number else "" end')
+          if [ -n "$PR_NUMBER" ]; then
+            gh pr reopen "$PR_NUMBER" || true
+          fi
+
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v7
         with:
@@ -35,4 +53,4 @@ jobs:
           title: 'style: format code with CSharpier'
           body: 'Automated code formatting by CSharpier.'
           branch: csharpier/format
-          delete-branch: true
+          delete-branch: false
