@@ -85,6 +85,7 @@ public class UsersController(
 				s.UserId == user.Id
 				&& s.RulesetId == rulesetId
 				&& s.EndedAt >= DateTimeOffset.UtcNow.AddDays(-1)
+				&& s.Passed
 			)
 			.CountAsync(ct);
 
