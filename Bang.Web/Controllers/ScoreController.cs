@@ -9,8 +9,8 @@ namespace Bang.Web.Controllers;
 [Route("api/v2/scores")]
 public class ScoreController(BangDbContext db) : ControllerBase
 {
-	[HttpGet("{scoreId:int}/download")]
-	public async Task<IActionResult> DownloadReplay(int scoreId)
+	[HttpGet("{scoreId:long}/download")]
+	public async Task<IActionResult> DownloadReplay(long scoreId)
 	{
 		var score = await db.Scores.AsNoTracking().FirstOrDefaultAsync(s => s.Id == scoreId);
 
