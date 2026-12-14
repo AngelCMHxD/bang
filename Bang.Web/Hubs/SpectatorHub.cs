@@ -87,7 +87,9 @@ public class SpectatorHub(
 		if (state is not null && state.State == SpectatedUserState.Playing)
 		{
 			state.State = SpectatedUserState.Quit;
-			await Clients.Groups($"spectate:{CurrentUserId}").UserFinishedPlaying(CurrentUserId, state);
+			await Clients
+				.Groups($"spectate:{CurrentUserId}")
+				.UserFinishedPlaying(CurrentUserId, state);
 		}
 
 		await base.OnDisconnectedAsync(exception);
