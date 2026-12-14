@@ -297,7 +297,7 @@ public class UsersController(
 		CancellationToken ct
 	)
 	{
-		var query = ScoreDetails().Where(s => s.UserId == userId && s.RulesetId == rulesetId);
+		var query = ScoreDetails().Where(s => s.UserId == userId && s.RulesetId == rulesetId && s.EndedAt >= DateTimeOffset.UtcNow.AddDays(-1));
 
 		if (!includeFails)
 			query = query.Where(s => s.Passed);
