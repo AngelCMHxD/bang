@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211075534_add UserFavouriteBeatmapSet";
+    public override string LastMigrationId => "20261215002344_add recent activity";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -423,6 +423,45 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("OAuthTokens");
             });
 
+        modelBuilder.Entity("Bang.Database.Entities.RecentActivity", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int?>("BeatmapId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int?>("Rank")
+                    .HasColumnType("integer");
+
+                b.Property<int?>("RulesetId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("ScoreRank")
+                    .HasColumnType("text");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BeatmapId");
+
+                b.HasIndex("UserId", "CreatedAt");
+
+                b.ToTable("RecentActivities");
+            });
+
         modelBuilder.Entity("Bang.Database.Entities.Relationship", b =>
             {
                 b.Property<int>("UserId")
@@ -737,6 +776,23 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.RecentActivity", b =>
+            {
+                b.HasOne("Bang.Database.Entities.Beatmap", "Beatmap")
+                    .WithMany()
+                    .HasForeignKey("BeatmapId");
+
+                b.HasOne("Bang.Database.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Beatmap");
 
                 b.Navigation("User");
             });

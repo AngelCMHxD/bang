@@ -167,6 +167,7 @@ public class ScoreSubmissionService(
 		}
 
 		await UpdateUserStats(userId, score, ct);
+		await RecordRecentActivityAsync(userId, score, ct);
 
 		score.User = user;
 
@@ -283,6 +284,89 @@ public class ScoreSubmissionService(
 
 		if (weightSum > 0)
 			stats.Accuracy = (weightedAcc / weightSum) * 100.0;
+
+		await db.SaveChangesAsync(ct);
+	}
+
+	private async Task RecordRecentActivityAsync(int userId, Score score, CancellationToken ct)
+	{
+		if (!score.Passed || !score.IsRanked)
+			return;
+
+		var oldPlayerBest = await db
+			.Scores.AsNoTracking()
+			.Where(s =>
+				s.UserId == userId
+				&& s.RulesetId == score.RulesetId
+				&& s.Passed
+				&& s.IsRanked
+				&& s.BeatmapId == score.BeatmapId
+				&& s.Id != score.Id
+			)
+			.OrderByDescending(s => s.TotalScore)
+			.FirstOrDefaultAsync(ct);
+
+		if (oldPlayerBest is not null && oldPlayerBest.TotalScore >= score.TotalScore)
+			return;
+
+		var firstPlaceScore = await db
+			.Scores.AsNoTracking()
+			.Where(s =>
+				s.BeatmapId == score.BeatmapId
+				&& s.RulesetId == score.RulesetId
+				&& s.Passed
+				&& s.IsRanked
+				&& s.Id != score.Id
+			)
+			.OrderByDescending(s => s.TotalScore)
+			.Take(1)
+			.FirstOrDefaultAsync(ct);
+
+		var scoreRank =
+			await db
+				.Scores.AsNoTracking()
+				.Where(s =>
+					s.BeatmapId == score.BeatmapId
+					&& s.RulesetId == score.RulesetId
+					&& s.Passed
+					&& s.IsRanked
+					&& s.Id != score.Id
+					&& s.TotalScore > score.TotalScore
+				)
+				.Select(s => s.UserId)
+				.Distinct()
+				.CountAsync(ct) + 1;
+
+		if (scoreRank > 1000)
+			return;
+
+		var activity = new RecentActivity
+		{
+			UserId = userId,
+			Type = "rank",
+			CreatedAt = DateTimeOffset.UtcNow,
+			BeatmapId = score.BeatmapId,
+			RulesetId = score.RulesetId,
+			Rank = scoreRank,
+			ScoreRank = score.Rank,
+		};
+
+		await db.RecentActivities.AddAsync(activity, ct);
+
+		if (scoreRank == 1 && firstPlaceScore is not null && firstPlaceScore.UserId != userId)
+		{
+			var firstPlaceActivity = new RecentActivity
+			{
+				UserId = firstPlaceScore.UserId,
+				Type = "rankLost",
+				CreatedAt = DateTimeOffset.UtcNow,
+				BeatmapId = score.BeatmapId,
+				RulesetId = score.RulesetId,
+				ScoreRank = firstPlaceScore.Rank,
+			};
+
+			await db.RecentActivities.AddAsync(firstPlaceActivity, ct);
+		}
 
 		await db.SaveChangesAsync(ct);
 	}

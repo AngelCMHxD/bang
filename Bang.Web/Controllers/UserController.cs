@@ -189,7 +189,25 @@ public class UsersController(
 	}
 
 	[HttpGet("users/{userId:int}/recent_activity")]
-	public IActionResult GetRecentActivity(int userId) => Ok(Array.Empty<object>());
+	public async Task<IActionResult> GetRecentActivity(
+		int userId,
+		[FromQuery] int limit = 50,
+		[FromQuery] int offset = 0
+	)
+	{
+		var recents = await db
+			.RecentActivities.AsNoTracking()
+			.Where(r => r.UserId == userId)
+			.Include(r => r.User)
+			.Include(r => r.Beatmap)
+				.ThenInclude(b => b.Beatmapset)
+			.OrderByDescending(r => r.CreatedAt)
+			.Skip(offset)
+			.Take(limit)
+			.ToListAsync();
+
+		return BanchoJsonResult(recents.Select(BanchoRecentActivity.FromEntity).ToList());
+	}
 
 	[HttpGet("users/{userId:int}/beatmapsets/{type}")]
 	public IActionResult GetUserBeatmapsets(

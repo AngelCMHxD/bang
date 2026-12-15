@@ -18,6 +18,7 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
 	public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 	public DbSet<UserFavouriteBeatmapSet> UserFavouriteBeatmapSets =>
 		Set<UserFavouriteBeatmapSet>();
+	public DbSet<RecentActivity> RecentActivities => Set<RecentActivity>();
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -182,6 +183,12 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
 				.WithMany()
 				.HasForeignKey(f => f.BeatmapSetId)
 				.OnDelete(DeleteBehavior.Cascade);
+		});
+
+		modelBuilder.Entity<RecentActivity>(entity =>
+		{
+			entity.HasKey(r => r.Id);
+			entity.HasIndex(r => new { r.UserId, r.CreatedAt });
 		});
 	}
 }
