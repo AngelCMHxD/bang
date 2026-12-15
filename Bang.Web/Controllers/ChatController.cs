@@ -14,7 +14,8 @@ namespace Bang.Web.Controllers;
 [Route("api/v2/chat")]
 public class ChatController(
 	BangDbContext db,
-	NotificationWebSocketService notificationWebSocketService
+	NotificationWebSocketService notificationWebSocketService,
+	DailyChallengeService dailyChallengeService
 ) : ControllerBase
 {
 	private int GetCurrentUserId()
@@ -71,9 +72,16 @@ public class ChatController(
 			ct
 		);
 
+		var currentDailyChallenge = await dailyChallengeService.GetCurrentChallengeAsync(ct);
+
+		var isDailyChallengeJoin =
+			channel.Type == ChatChannelType.Multiplayer
+			&& channelId == currentDailyChallenge?.Room.ChannelID;
+
 		if (
 			channel.Type is not (ChatChannelType.Public or ChatChannelType.Announce)
 			&& membership is null
+			&& !isDailyChallengeJoin
 		)
 			return Forbid();
 

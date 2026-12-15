@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Bang.Database;
+using Bang.Database.Entities;
 using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
@@ -82,7 +83,13 @@ public class DailyChallengeService(
 			entry.Room.Playlist.Add(playlistItem);
 
 			if (_current is not null)
+			{
 				multiplayerRoomService.TryRemoveRoom(_current.Room.RoomID);
+				await DeleteChatChannelAsync(_current.Room.ChannelID, ct);
+			}
+
+			var chatChannelId = await GetChatChannelCreatedAsync(entry, ct);
+			entry.Room.ChannelID = chatChannelId;
 
 			multiplayerRoomService.TryAddRoom(entry);
 			_current = entry;
@@ -127,6 +134,52 @@ public class DailyChallengeService(
 			return;
 
 		db.BeatmapSets.Add(set.ToEntity());
+		await db.SaveChangesAsync(ct);
+	}
+
+	private async Task<int> GetChatChannelCreatedAsync(RoomEntry entry, CancellationToken ct)
+	{
+		using var scope = scopeFactory.CreateScope();
+		var db = scope.ServiceProvider.GetRequiredService<BangDbContext>();
+
+		if (await db.ChatChannels.AnyAsync(c => c.Id == entry.Room.ChannelID, ct))
+			return entry.Room.ChannelID;
+
+		var channelWithName = await db.ChatChannels.FirstOrDefaultAsync(
+			c => c.Name == $"#mp_{entry.Room.RoomID}",
+			ct
+		);
+		if (channelWithName is not null)
+			return channelWithName.Id;
+
+		var channel = new ChatChannel
+		{
+			Type = ChatChannelType.Multiplayer,
+			Name = $"#mp_{entry.Room.RoomID}",
+			Description = entry.Room.Settings.Name,
+			CreatedAt = DateTimeOffset.UtcNow,
+		};
+
+		db.ChatChannels.Add(channel);
+
+		await db.SaveChangesAsync(ct);
+
+		return channel?.Id ?? 0;
+	}
+
+	private async Task DeleteChatChannelAsync(int channelId, CancellationToken ct)
+	{
+		if (channelId == 0)
+			return;
+
+		using var scope = scopeFactory.CreateScope();
+		var db = scope.ServiceProvider.GetRequiredService<BangDbContext>();
+
+		var channel = await db.ChatChannels.FirstOrDefaultAsync(c => c.Id == channelId, ct);
+		if (channel is null)
+			return;
+
+		db.ChatChannels.Remove(channel);
 		await db.SaveChangesAsync(ct);
 	}
 }

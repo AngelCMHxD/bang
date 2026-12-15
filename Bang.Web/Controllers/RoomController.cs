@@ -275,6 +275,21 @@ public class RoomController(
 		await entry.Lock.WaitAsync();
 		try
 		{
+			var userInChannel = await db.ChatChannelUsers.AnyAsync(
+				c => c.UserId == userId && c.ChannelId == entry.Room.ChannelID,
+				ct
+			);
+
+			if (entry.Room.ChannelID > 0 && !userInChannel)
+			{
+				await db.ChatChannelUsers.AddAsync(
+					new ChatChannelUser { UserId = userId, ChannelId = entry.Room.ChannelID },
+					ct
+				);
+
+				await db.SaveChangesAsync(ct);
+			}
+
 			if (entry.Room.Users.Any(u => u.UserID == userId))
 				return Ok();
 
