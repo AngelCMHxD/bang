@@ -43,6 +43,7 @@ public class BanchoUser
 	public int ScoresFirstCount { get; set; }
 	public int ScoresRecentCount { get; set; }
 	public int BeatmapPlaycountsCount { get; set; }
+	public BanchoRankHistory? RankHistory { get; set; }
 
 	public static int ParseRulesetId(string? ruleset) =>
 		ruleset switch
@@ -71,7 +72,8 @@ public class BanchoUser
 		int scoresBestCount = 0,
 		int scoresFirstCount = 0,
 		int scoresRecentCount = 0,
-		int beatmapPlaycountsCount = 0
+		int beatmapPlaycountsCount = 0,
+		int[]? rankHistory = null
 	)
 	{
 		UserStatistic? stats = user.Statistics.FirstOrDefault(s => s.RulesetId == rulesetId);
@@ -95,8 +97,21 @@ public class BanchoUser
 			ScoresFirstCount = scoresFirstCount,
 			ScoresRecentCount = scoresRecentCount,
 			BeatmapPlaycountsCount = beatmapPlaycountsCount,
+			RankHistory = rankHistory is { Length: > 0 }
+				? new BanchoRankHistory
+				{
+					Mode = GetRulesetShortName(rulesetId),
+					Data = rankHistory,
+				}
+				: null,
 		};
 	}
+}
+
+public class BanchoRankHistory
+{
+	public string Mode { get; set; } = string.Empty;
+	public int[] Data { get; set; } = [];
 }
 
 public class BanchoUserStatistics

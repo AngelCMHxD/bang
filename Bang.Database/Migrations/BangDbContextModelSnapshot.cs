@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215002344_add recent activity";
+    public override string LastMigrationId => "20261216050647_add rank history";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -673,6 +673,25 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserFavouriteBeatmapSets");
             });
 
+        modelBuilder.Entity("Bang.Database.Entities.UserRankHistory", b =>
+            {
+                b.Property<int>("UserId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("RulesetId")
+                    .HasColumnType("integer");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date");
+
+                b.Property<int>("Rank")
+                    .HasColumnType("integer");
+
+                b.HasKey("UserId", "RulesetId", "Date");
+
+                b.ToTable("UserRankHistories");
+            });
+
         modelBuilder.Entity("Bang.Database.Entities.UserStatistic", b =>
             {
                 b.Property<int>("UserId")
@@ -869,6 +888,17 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("BeatmapSet");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Bang.Database.Entities.UserRankHistory", b =>
+            {
+                b.HasOne("Bang.Database.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
                 b.Navigation("User");
             });

@@ -94,6 +94,16 @@ public class UsersController(
 			.GroupBy(s => s.BeatmapId)
 			.CountAsync(ct);
 
+		var rankHistory = await db
+			.UserRankHistories.AsNoTracking()
+			.Where(r => r.UserId == user.Id && r.RulesetId == rulesetId)
+			.OrderByDescending(r => r.Date)
+			.Take(90)
+			.Select(r => r.Rank)
+			.ToArrayAsync(ct);
+
+		Array.Reverse(rankHistory);
+
 		return BanchoJsonResult(
 			BanchoUser.FromEntity(
 				user,
@@ -104,7 +114,8 @@ public class UsersController(
 				scoresBestCount,
 				scoresFirstCount,
 				scoresRecentCount,
-				mostPlayedBeatmapsetCount
+				mostPlayedBeatmapsetCount,
+				rankHistory
 			)
 		);
 	}

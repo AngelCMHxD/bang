@@ -19,6 +19,7 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
 	public DbSet<UserFavouriteBeatmapSet> UserFavouriteBeatmapSets =>
 		Set<UserFavouriteBeatmapSet>();
 	public DbSet<RecentActivity> RecentActivities => Set<RecentActivity>();
+	public DbSet<UserRankHistory> UserRankHistories => Set<UserRankHistory>();
 
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
@@ -189,6 +190,16 @@ public class BangDbContext(DbContextOptions<BangDbContext> options) : DbContext(
 		{
 			entity.HasKey(r => r.Id);
 			entity.HasIndex(r => new { r.UserId, r.CreatedAt });
+		});
+
+		modelBuilder.Entity<UserRankHistory>(entity =>
+		{
+			entity.HasKey(u => new
+			{
+				u.UserId,
+				u.RulesetId,
+				u.Date,
+			});
 		});
 	}
 }
