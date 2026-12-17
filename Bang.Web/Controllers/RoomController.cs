@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using Bang.Database;
@@ -200,6 +201,83 @@ public class RoomController(
 						NewRank = null,
 					}
 				);
+
+			// TODO: check this...? this can probably be improved, or maybe has a weird edge case where it doesn't work properly, but for now this... seems fine
+			if (roomEntry.Category == "daily_challenge")
+			{
+				var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+				var now = DateTimeOffset.UtcNow;
+				var today = DateOnly.FromDateTime(now.UtcDateTime);
+
+				if (user is not null)
+				{
+					if (
+						user.DailyChallengeLastUpdate is null
+						|| DateOnly
+							.FromDateTime(user.DailyChallengeLastUpdate.Value.UtcDateTime)
+							.AddDays(1) < today
+					)
+					{
+						user.DailyChallengeCurrentDailyStreak = 1;
+						user.DailyChallengePlaycount += 1;
+					}
+					else if (
+						DateOnly
+							.FromDateTime(user.DailyChallengeLastUpdate.Value.UtcDateTime)
+							.AddDays(1) == today
+					)
+					{
+						user.DailyChallengeCurrentDailyStreak += 1;
+						user.DailyChallengePlaycount += 1;
+					}
+
+					if (user.DailyChallengeLastWeeklyStreak is null)
+					{
+						user.DailyChallengeCurrentWeeklyStreak = 1;
+						user.DailyChallengeLastWeeklyStreak = now;
+					}
+					else
+					{
+						var lastDate = DateOnly.FromDateTime(
+							user.DailyChallengeLastWeeklyStreak.Value.UtcDateTime
+						);
+						var lastYear = ISOWeek.GetYear(lastDate);
+						var lastWeek = ISOWeek.GetWeekOfYear(lastDate);
+
+						var prevWeekDate = today.AddDays(-7);
+
+						if (
+							ISOWeek.GetYear(prevWeekDate) == lastYear
+							&& ISOWeek.GetWeekOfYear(prevWeekDate) == lastWeek
+						)
+						{
+							user.DailyChallengeCurrentWeeklyStreak += 1;
+							user.DailyChallengeLastWeeklyStreak = now;
+						}
+						else if (
+							ISOWeek.GetYear(today) != lastYear
+							|| ISOWeek.GetWeekOfYear(today) != lastWeek
+						)
+						{
+							user.DailyChallengeCurrentWeeklyStreak = 1;
+							user.DailyChallengeLastWeeklyStreak = now;
+						}
+					}
+
+					user.DailyChallengeBestDailyStreak = Math.Max(
+						user.DailyChallengeBestDailyStreak,
+						user.DailyChallengeCurrentDailyStreak
+					);
+
+					user.DailyChallengeBestWeeklyStreak = Math.Max(
+						user.DailyChallengeBestWeeklyStreak,
+						user.DailyChallengeCurrentWeeklyStreak
+					);
+
+					user.DailyChallengeLastUpdate = now;
+					await db.SaveChangesAsync(ct);
+				}
+			}
 		}
 
 		return result;

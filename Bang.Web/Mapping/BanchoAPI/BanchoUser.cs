@@ -44,6 +44,7 @@ public class BanchoUser
 	public int ScoresRecentCount { get; set; }
 	public int BeatmapPlaycountsCount { get; set; }
 	public BanchoRankHistory? RankHistory { get; set; }
+	public BanchoDailyChallengeUserStats DailyChallengeUserStats { get; set; } = new();
 
 	public static int ParseRulesetId(string? ruleset) =>
 		ruleset switch
@@ -104,6 +105,46 @@ public class BanchoUser
 					Data = rankHistory,
 				}
 				: null,
+			DailyChallengeUserStats = BanchoDailyChallengeUserStats.FromEntity(user),
+		};
+	}
+}
+
+public class BanchoDailyChallengeUserStats
+{
+	public int UserId { get; set; }
+	public int DailyStreakBest { get; set; }
+	public int DailyStreakCurrent { get; set; }
+	public int WeeklyStreakBest { get; set; }
+	public int WeeklyStreakCurrent { get; set; }
+
+	[JsonPropertyName("top_10p_placements")]
+	public int Top10pPlacements { get; set; }
+
+	[JsonPropertyName("top_50p_placements")]
+	public int Top50pPlacements { get; set; }
+
+	public int Playcount { get; set; }
+	public DateTimeOffset? LastUpdate { get; set; }
+	public DateTimeOffset? LastWeeklyStreak { get; set; }
+
+	public static BanchoDailyChallengeUserStats FromEntity(User user)
+	{
+		var today = DateOnly.FromDateTime(DateTime.UtcNow);
+		bool dailyActive =
+			user.DailyChallengeLastUpdate is { } lastUpdate
+			&& DateOnly.FromDateTime(lastUpdate.UtcDateTime) >= today.AddDays(-1);
+
+		return new BanchoDailyChallengeUserStats
+		{
+			UserId = user.Id,
+			DailyStreakBest = user.DailyChallengeBestDailyStreak,
+			DailyStreakCurrent = dailyActive ? user.DailyChallengeCurrentDailyStreak : 0,
+			WeeklyStreakBest = user.DailyChallengeBestWeeklyStreak,
+			WeeklyStreakCurrent = user.DailyChallengeCurrentWeeklyStreak,
+			Playcount = user.DailyChallengePlaycount,
+			LastUpdate = user.DailyChallengeLastUpdate,
+			LastWeeklyStreak = user.DailyChallengeLastWeeklyStreak,
 		};
 	}
 }

@@ -16,6 +16,14 @@ public class User
 	public bool IsRestricted { get; set; }
 	public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
+	public int DailyChallengeCurrentDailyStreak { get; set; }
+	public int DailyChallengeCurrentWeeklyStreak { get; set; }
+	public int DailyChallengeBestDailyStreak { get; set; }
+	public int DailyChallengeBestWeeklyStreak { get; set; }
+	public int DailyChallengePlaycount { get; set; }
+	public DateTimeOffset? DailyChallengeLastUpdate { get; set; }
+	public DateTimeOffset? DailyChallengeLastWeeklyStreak { get; set; }
+
 	public List<UserStatistic> Statistics { get; set; } = [];
 	public List<OAuthToken> Tokens { get; set; } = [];
 }

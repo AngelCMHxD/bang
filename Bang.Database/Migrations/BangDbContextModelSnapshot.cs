@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216050647_add rank history";
+    public override string LastMigrationId => "20261217054118_add daily challenge properties to users";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -622,6 +622,27 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("DailyChallengeBestDailyStreak")
+                    .HasColumnType("integer");
+
+                b.Property<int>("DailyChallengeBestWeeklyStreak")
+                    .HasColumnType("integer");
+
+                b.Property<int>("DailyChallengeCurrentDailyStreak")
+                    .HasColumnType("integer");
+
+                b.Property<int>("DailyChallengeCurrentWeeklyStreak")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("DailyChallengeLastUpdate")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("DailyChallengeLastWeeklyStreak")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("DailyChallengePlaycount")
+                    .HasColumnType("integer");
 
                 b.Property<string>("Email")
                     .IsRequired()
