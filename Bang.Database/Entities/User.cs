@@ -22,6 +22,8 @@ public class User
 	public int DailyChallengeBestWeeklyStreak { get; set; }
 	public int DailyChallengePlaycount { get; set; }
 	public DateTimeOffset? DailyChallengeLastUpdate { get; set; }
+	public int DailyChallengeTop10PercentCount { get; set; }
+	public int DailyChallengeTop50PercentCount { get; set; }
 	public DateTimeOffset? DailyChallengeLastWeeklyStreak { get; set; }
 
 	public List<UserStatistic> Statistics { get; set; } = [];

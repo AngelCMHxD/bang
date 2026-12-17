@@ -84,6 +84,7 @@ public class DailyChallengeService(
 
 			if (_current is not null)
 			{
+				await AwardPlacementsAsync(_current, ct);
 				multiplayerRoomService.TryRemoveRoom(_current.Room.RoomID);
 				await DeleteChatChannelAsync(_current.Room.ChannelID, ct);
 			}
@@ -180,6 +181,45 @@ public class DailyChallengeService(
 			return;
 
 		db.ChatChannels.Remove(channel);
+		await db.SaveChangesAsync(ct);
+	}
+
+	private async Task AwardPlacementsAsync(RoomEntry entry, CancellationToken ct)
+	{
+		var scoreIds = entry.GetPlaylistScoreIds(entry.Room.Settings.PlaylistItemId);
+
+		if (scoreIds.Length == 0)
+			return;
+
+		using var scope = scopeFactory.CreateScope();
+		var db = scope.ServiceProvider.GetRequiredService<BangDbContext>();
+
+		var scores = await db
+			.Scores.AsNoTracking()
+			.Where(s => scoreIds.Contains(s.Id) && s.Passed)
+			.GroupBy(s => s.UserId)
+			.Select(g => new { UserId = g.Key, BestScore = g.Max(s => s.TotalScore) })
+			.OrderByDescending(s => s.BestScore)
+			.ToListAsync(ct);
+
+		if (scores.Count == 0)
+			return;
+
+		var top10Count = Math.Max(1, (int)Math.Ceiling(scores.Count * 0.1));
+		var top50Count = Math.Max(1, (int)Math.Ceiling(scores.Count * 0.5));
+
+		var top50Users = scores.Take(top50Count).Select(s => s.UserId).ToHashSet();
+		var top10Users = scores.Take(top10Count).Select(s => s.UserId).ToHashSet();
+
+		var users = await db.Users.Where(u => top50Users.Contains(u.Id)).ToListAsync(ct);
+
+		foreach (var user in users)
+		{
+			user.DailyChallengeTop50PercentCount++;
+			if (top10Users.Contains(user.Id))
+				user.DailyChallengeTop10PercentCount++;
+		}
+
 		await db.SaveChangesAsync(ct);
 	}
 }

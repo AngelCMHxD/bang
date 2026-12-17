@@ -142,6 +142,8 @@ public class BanchoDailyChallengeUserStats
 			DailyStreakCurrent = dailyActive ? user.DailyChallengeCurrentDailyStreak : 0,
 			WeeklyStreakBest = user.DailyChallengeBestWeeklyStreak,
 			WeeklyStreakCurrent = user.DailyChallengeCurrentWeeklyStreak,
+			Top10pPlacements = user.DailyChallengeTop10PercentCount,
+			Top50pPlacements = user.DailyChallengeTop50PercentCount,
 			Playcount = user.DailyChallengePlaycount,
 			LastUpdate = user.DailyChallengeLastUpdate,
 			LastWeeklyStreak = user.DailyChallengeLastWeeklyStreak,

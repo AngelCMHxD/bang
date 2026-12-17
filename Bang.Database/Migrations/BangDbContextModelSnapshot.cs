@@ -16,7 +16,7 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217054118_add daily challenge properties to users";
+    public override string LastMigrationId => "20261217065131_add top placement counts onto daily challenges";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -642,6 +642,12 @@ partial class BangDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<int>("DailyChallengePlaycount")
+                    .HasColumnType("integer");
+
+                b.Property<int>("DailyChallengeTop10PercentCount")
+                    .HasColumnType("integer");
+
+                b.Property<int>("DailyChallengeTop50PercentCount")
                     .HasColumnType("integer");
 
                 b.Property<string>("Email")
