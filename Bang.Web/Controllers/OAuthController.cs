@@ -22,7 +22,11 @@ public class OAuthController(BangDbContext db) : ControllerBase
 			.OAuthTokens.Include(t => t.User)
 			.FirstOrDefaultAsync(t => t.RefreshToken == refreshToken, ct);
 
-		if (token == null || token.RevokedAt != null || token.CreatedAt.AddDays(30) < DateTime.UtcNow)
+		if (
+			token == null
+			|| token.RevokedAt != null
+			|| token.CreatedAt.AddDays(30) < DateTime.UtcNow
+		)
 			return BadRequest(
 				new { error = "invalid_grant", message = "Invalid or expired refresh token" }
 			);
@@ -136,5 +140,4 @@ public class OAuthController(BangDbContext db) : ControllerBase
 
 		return NoContent();
 	}
-
 }
