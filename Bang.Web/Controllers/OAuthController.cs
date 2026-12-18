@@ -1,5 +1,6 @@
 using Bang.Database;
 using Bang.Database.Entities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 namespace Bang.Web.Controllers;
 
 [ApiController]
-[Route("oauth")]
 public class OAuthController(BangDbContext db) : ControllerBase
 {
 	private async Task<IActionResult> GetRefreshTokenResult(
@@ -22,7 +22,7 @@ public class OAuthController(BangDbContext db) : ControllerBase
 			.OAuthTokens.Include(t => t.User)
 			.FirstOrDefaultAsync(t => t.RefreshToken == refreshToken, ct);
 
-		if (token == null || token.RevokedAt != null || token.ExpiresAt < DateTime.UtcNow)
+		if (token == null || token.RevokedAt != null || token.CreatedAt.AddDays(30) < DateTime.UtcNow)
 			return BadRequest(
 				new { error = "invalid_grant", message = "Invalid or expired refresh token" }
 			);
@@ -103,7 +103,7 @@ public class OAuthController(BangDbContext db) : ControllerBase
 		);
 	}
 
-	[HttpPost("token")]
+	[HttpPost("/oauth/token")]
 	public async Task<IActionResult> IssueToken(
 		[FromForm(Name = "grant_type")] string grantType,
 		[FromForm] string? username,
@@ -119,4 +119,22 @@ public class OAuthController(BangDbContext db) : ControllerBase
 			_ => BadRequest(new { error = "unsupported_grant_type" }),
 		};
 	}
+
+	[Authorize]
+	[HttpDelete("/api/v2/oauth/tokens/current")]
+	public async Task<IActionResult> RevokeCurrentToken(CancellationToken ct)
+	{
+		var oauthToken = Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+
+		var token = await db.OAuthTokens.FirstOrDefaultAsync(t => t.AccessToken == oauthToken, ct);
+
+		if (token is not null)
+		{
+			token.RevokedAt = DateTime.UtcNow;
+			await db.SaveChangesAsync(ct);
+		}
+
+		return NoContent();
+	}
+
 }
