@@ -46,6 +46,7 @@ public class ScoringCalculatorService(OsuFileCacheService osuFileCacheService)
 			Mods = mods,
 			MaxCombo = score.MaxCombo,
 			TotalScore = score.TotalScore,
+			Passed = score.Passed,
 			Statistics = JsonConvert.DeserializeObject<Dictionary<HitResult, int>>(
 				score.StatisticsJson
 			) ?? new(),
