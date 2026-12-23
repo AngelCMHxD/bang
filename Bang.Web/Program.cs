@@ -42,6 +42,7 @@ builder.Services.AddSingleton<MultiplayerRoomService>();
 builder.Services.AddSingleton<PlayerStatusService>();
 builder.Services.AddSingleton<DailyChallengeService>();
 builder.Services.AddHostedService<RankHistoryService>();
+builder.Services.AddHostedService<CleanupService>();
 
 builder.Services.AddTransient<OsuApiAuthHandler>();
 builder
