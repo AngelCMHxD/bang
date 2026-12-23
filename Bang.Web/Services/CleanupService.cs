@@ -1,6 +1,10 @@
+using Bang.Database;
+using Microsoft.EntityFrameworkCore;
+
 namespace Bang.Web.Services;
 
 public class CleanupService(
+	IServiceScopeFactory scopeFactory,
 	ReplayBufferService replayBufferService
 ) : BackgroundService
 {
@@ -13,10 +17,16 @@ public class CleanupService(
 		{
 			try
 			{
-				replayBufferService.CleanupOldSessions(
-					_replayBufferTimeout,
-					stoppingToken
-				);
+				using var scope = scopeFactory.CreateScope();
+				var db = scope.ServiceProvider.GetRequiredService<BangDbContext>();
+
+				var cut = DateTimeOffset.UtcNow.AddDays(-30);
+
+				await db
+					.OAuthTokens.Where(t => t.RevokedAt != null || t.CreatedAt < cut)
+					.ExecuteDeleteAsync(stoppingToken);
+
+				replayBufferService.CleanupOldSessions(_replayBufferTimeout, stoppingToken);
 			}
 			catch (Exception ex)
 			{
