@@ -13,10 +13,16 @@ public class BanchoRecentActivity
 	public string Type { get; set; } = string.Empty;
 
 	[JsonPropertyName("scoreRank")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public string? ScoreRank { get; set; }
 
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public int? Rank { get; set; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public string? Mode { get; set; }
+
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public BanchoRecentActivityBeatmap? Beatmap { get; set; }
 	public BanchoRecentActivityUser User { get; set; } = null!;
 
