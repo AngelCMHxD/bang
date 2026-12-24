@@ -1,0 +1,15 @@
+{
+	"$schema": "https://inlang.com/schema/project-settings",
+	"modules": [
+		"https://cdn.jsdelivr.net/gh/felixhaeberle/inlang-plugin-yaml@4/dist/index.js",
+		"https://cdn.jsdelivr.net/npm/@inlang/plugin-m-function-matcher@2/dist/index.js"
+	],
+	"plugin.felixhaeberle.yaml": {
+		"pathPattern": "./messages/{locale}.yaml"
+	},
+	"baseLocale": "en",
+	"locales": [
+		"en",
+		"es"
+	]
+}
