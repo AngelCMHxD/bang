@@ -40,5 +40,13 @@
 		"formatter": {
 			"enabled": true
 		}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"tailwind": {
+		"stylesheet": "./src/routes/layout.css"
 	}
 }

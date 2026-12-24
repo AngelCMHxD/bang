@@ -55,5 +55,23 @@
 				}
 			}
 		}
+	},
+	"lsp": {
+		"tailwindcss-language-server": {
+			"settings": {
+				"lint": {
+					"suggestCanonicalClasses": "ignore"
+				}
+			}
+		},
+		"vscode-css-language-server": {
+			"settings": {
+				"css": {
+					"lint": {
+						"unknownAtRules": "ignore"
+					}
+				}
+			}
+		}
 	}
 }
