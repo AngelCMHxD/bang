@@ -319,6 +319,7 @@ public class ScoreSubmissionService(
 				&& s.Id != score.Id
 			)
 			.OrderByDescending(s => s.TotalScore)
+			.ThenBy(s => s.Id)
 			.Take(1)
 			.FirstOrDefaultAsync(ct);
 
@@ -331,7 +332,10 @@ public class ScoreSubmissionService(
 					&& s.Passed
 					&& s.IsRanked
 					&& s.Id != score.Id
-					&& s.TotalScore > score.TotalScore
+					&& (
+						s.TotalScore > score.TotalScore
+						|| (s.TotalScore == score.TotalScore && s.Id < score.Id)
+					)
 				)
 				.Select(s => s.UserId)
 				.Distinct()
