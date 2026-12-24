@@ -1,1 +1,3 @@
 hello_world: "Hello, {name} from en!"
+nav:
+    rankings: "Rankings"
