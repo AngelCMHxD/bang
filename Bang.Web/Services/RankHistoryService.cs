@@ -40,7 +40,7 @@ public class RankHistoryService(IServiceScopeFactory scopeFactory) : BackgroundS
 
 		var userStatistics = await dbContext
 			.UserStatistics.AsNoTracking()
-			.Where(us => us.PP > 0)
+			.Where(us => us.PP > 0 && !us.User.IsBot)
 			.ToListAsync(ct);
 
 		var orderedUserStats = userStatistics

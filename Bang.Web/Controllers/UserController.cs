@@ -94,15 +94,23 @@ public class UsersController(
 			.GroupBy(s => s.BeatmapId)
 			.CountAsync(ct);
 
-		var rankHistory = await db
-			.UserRankHistories.AsNoTracking()
-			.Where(r => r.UserId == user.Id && r.RulesetId == rulesetId)
-			.OrderByDescending(r => r.Date)
-			.Take(90)
-			.Select(r => r.Rank)
-			.ToArrayAsync(ct);
+		var today = DateOnly.FromDateTime(DateTime.UtcNow);
+		var cutoff = today.AddDays(-89);
 
-		Array.Reverse(rankHistory);
+		var rankHistoryQuery = await db
+			.UserRankHistories.AsNoTracking()
+			.Where(r => r.UserId == user.Id && r.RulesetId == rulesetId && r.Date >= cutoff)
+			.ToDictionaryAsync(r => r.Date, r => r.Rank, ct);
+
+		var rankHistory = new int[90];
+		for (int i = 0; i < 90; i++)
+		{
+			var day = cutoff.AddDays(i);
+			if (rankHistoryQuery.TryGetValue(day, out int rank))
+			{
+				rankHistory[i] = rank;
+			}
+		}
 
 		return BanchoJsonResult(
 			BanchoUser.FromEntity(

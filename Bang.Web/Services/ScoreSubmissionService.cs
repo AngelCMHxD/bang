@@ -286,6 +286,40 @@ public class ScoreSubmissionService(
 			stats.Accuracy = (weightedAcc / weightSum) * 100.0;
 
 		await db.SaveChangesAsync(ct);
+
+		if (newScore.PP <= 0)
+			return;
+
+		var higherRanked = db.UserStatistics.Where(s =>
+			s.RulesetId == newScore.RulesetId && !s.User.IsBot && s.PP > stats.PP
+		);
+
+		var newRank = await higherRanked.CountAsync(ct) + 1;
+		var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+		var existingRankHistory = await db.UserRankHistories.FirstOrDefaultAsync(
+			h => h.UserId == userId && h.RulesetId == newScore.RulesetId && h.Date == today,
+			ct
+		);
+
+		if (existingRankHistory is null)
+		{
+			var newRankHistory = new UserRankHistory
+			{
+				UserId = userId,
+				RulesetId = newScore.RulesetId,
+				Date = today,
+				Rank = newRank,
+			};
+
+			await db.UserRankHistories.AddAsync(newRankHistory, ct);
+		}
+		else
+		{
+			existingRankHistory.Rank = newRank;
+		}
+
+		await db.SaveChangesAsync(ct);
 	}
 
 	private async Task RecordRecentActivityAsync(int userId, Score score, CancellationToken ct)
