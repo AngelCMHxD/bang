@@ -106,11 +106,14 @@ public class UsersController(
 		for (int i = 0; i < 90; i++)
 		{
 			var day = cutoff.AddDays(i);
-			if (rankHistoryQuery.TryGetValue(day, out int rank))
-			{
-				rankHistory[i] = rank;
-			}
+			if (!rankHistoryQuery.TryGetValue(day, out int rank))
+				continue;
+
+			rankHistory[i] = rank;
 		}
+
+		if (globalRank.HasValue)
+			rankHistory[89] = globalRank.Value;
 
 		return BanchoJsonResult(
 			BanchoUser.FromEntity(
