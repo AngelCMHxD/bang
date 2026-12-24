@@ -6,6 +6,7 @@ using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 using osu.Game.Beatmaps;
 using osu.Game.Online.API;
@@ -31,7 +32,8 @@ public class ScoreSubmissionService(
 	BangDbContext db,
 	ScoringCalculatorService scoringCalculatorService,
 	ReplayBufferService replayBufferService,
-	IHubContext<SpectatorHub, ISpectatorClient> hubContext
+	IHubContext<SpectatorHub, ISpectatorClient> hubContext,
+	IOptions<StorageOptions> storageOptions
 )
 {
 	public async Task<IActionResult> SubmitScore(
@@ -155,9 +157,12 @@ public class ScoreSubmissionService(
 				Replay = new Replay { Frames = frames },
 			};
 
-			Directory.CreateDirectory(BanchoScore.replayDirectory);
+			Directory.CreateDirectory(storageOptions.Value.ReplayDirectory);
 
-			string replayFilePath = Path.Combine(BanchoScore.replayDirectory, $"{score.Id}.osr");
+			string replayFilePath = Path.Combine(
+				storageOptions.Value.ReplayDirectory,
+				$"{score.Id}.osr"
+			);
 
 			await using var fs = System.IO.File.Create(replayFilePath);
 			new LegacyScoreEncoder(osuScore, null).Encode(fs);

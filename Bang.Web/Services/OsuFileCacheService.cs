@@ -1,15 +1,11 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Options;
 
 namespace Bang.Web.Services;
 
-public class OsuFileCacheService(HttpClient httpClient)
+public class OsuFileCacheService(HttpClient httpClient, IOptions<StorageOptions> storageOptions)
 {
-	private readonly string _cacheDirectory = Path.Combine(
-		Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-		"BangServer",
-		"Cache",
-		"Beatmaps"
-	);
+	private readonly string _cacheDirectory = storageOptions.Value.BeatmapCacheDirectory;
 	private readonly ConcurrentDictionary<int, SemaphoreSlim> _downloadLocks = new();
 
 	public async Task<string?> GetOsuFilePath(int beatmapId, CancellationToken ct)

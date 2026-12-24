@@ -1,4 +1,5 @@
 using Bang.Database;
+using Bang.Web;
 using Bang.Web.Auth;
 using Bang.Web.Hubs;
 using Bang.Web.Services;
@@ -7,6 +8,7 @@ using MessagePack.Resolvers;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using osu.Game.Online;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -43,6 +45,9 @@ builder.Services.AddSingleton<PlayerStatusService>();
 builder.Services.AddSingleton<DailyChallengeService>();
 builder.Services.AddHostedService<RankHistoryService>();
 builder.Services.AddHostedService<CleanupService>();
+builder.Services.Configure<StorageOptions>(
+	builder.Configuration.GetSection(StorageOptions.SectionName)
+);
 
 builder.Services.AddTransient<OsuApiAuthHandler>();
 builder
@@ -58,8 +63,39 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
 	var db = scope.ServiceProvider.GetRequiredService<BangDbContext>();
+	var storage = scope.ServiceProvider.GetRequiredService<IOptions<StorageOptions>>().Value;
+
 	await db.Database.MigrateAsync();
 	await DbSeeder.SeedAsync(db);
+
+	if (Directory.Exists(storage.ReplayDirectory))
+	{
+		var replayFiles = Directory.GetFiles(storage.ReplayDirectory, "*.osr");
+		var idsOnDisk = replayFiles
+			.Select(f =>
+			{
+				var parsed = long.TryParse(Path.GetFileNameWithoutExtension(f), out var id);
+
+				if (!parsed)
+				{
+					Console.WriteLine($"Warning: Found replay file with invalid name: {f}");
+					return -1;
+				}
+
+				return id;
+			})
+			.Where(id => id != -1)
+			.ToHashSet();
+
+		await db
+			.Scores.Where(s =>
+				(s.HasReplay && !idsOnDisk.Contains(s.Id))
+				|| (!s.HasReplay && idsOnDisk.Contains(s.Id))
+			)
+			.ExecuteUpdateAsync(s =>
+				s.SetProperty(score => score.HasReplay, score => !score.HasReplay)
+			);
+	}
 }
 
 app.UseForwardedHeaders(

@@ -3,12 +3,14 @@ using Bang.Database;
 using Bang.Web.Mapping.BanchoAPI;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Bang.Web.Controllers;
 
 [ApiController]
 [Route("api/v2/scores")]
-public class ScoreController(BangDbContext db) : ControllerBase
+public class ScoreController(BangDbContext db, IOptions<StorageOptions> storageOptions)
+	: ControllerBase
 {
 	private ContentResult BanchoJsonResult<T>(T value) =>
 		Content(JsonSerializer.Serialize(value, BanchoJson.Options), "application/json");
@@ -21,7 +23,10 @@ public class ScoreController(BangDbContext db) : ControllerBase
 		if (score is null)
 			return NotFound();
 
-		string replayFilePath = Path.Combine(BanchoScore.replayDirectory, $"{score.Id}.osr");
+		string replayFilePath = Path.Combine(
+			storageOptions.Value.ReplayDirectory,
+			$"{score.Id}.osr"
+		);
 
 		if (!System.IO.File.Exists(replayFilePath))
 			return NotFound();

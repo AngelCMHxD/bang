@@ -62,13 +62,6 @@ public class BanchoScore
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public BanchoBeatmapSet? Beatmapset { get; set; }
 
-	public static readonly string replayDirectory = Path.Combine(
-		Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-		"BangServer",
-		"Data",
-		"Replays"
-	);
-
 	public static BanchoScore FromEntity(Score score, int? position = null)
 	{
 		using var modsDoc = JsonDocument.Parse(score.ModsJson);
@@ -88,7 +81,7 @@ public class BanchoScore
 			Rank = score.Rank,
 			Passed = score.Passed,
 			PP = score.PP,
-			HasReplay = File.Exists(Path.Combine(replayDirectory, $"{score.Id}.osr")),
+			HasReplay = score.HasReplay,
 			Ranked = score.IsRanked,
 			StartedAt = score.StartedAt,
 			EndedAt = score.EndedAt,
